@@ -35,6 +35,9 @@ public class AuditLog {
     @Column(name = "LOG_CLIENTIP_C", length = 50)
     private String clientIp;
 
+    @Column(name = "LOG_CLASSENTITY_C", length = 50)
+    private String classEntity;
+
     @Column(name = "LOG_CREATEDATE_D", nullable = false)
     private Date createDate;
 
@@ -54,4 +57,6 @@ public class AuditLog {
     public void setClientIp(String clientIp) { this.clientIp = clientIp; }
     public Date getCreateDate() { return createDate; }
     public void setCreateDate(Date createDate) { this.createDate = createDate; }
+    public String getClassEntity() { return classEntity; }
+    public void setClassEntity(String classEntity) { this.classEntity = classEntity; }
 }

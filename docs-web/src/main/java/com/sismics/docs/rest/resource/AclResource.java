@@ -16,6 +16,7 @@ import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.model.jpa.Tag;
 import com.sismics.docs.core.util.SecurityUtil;
 import com.sismics.docs.core.util.jpa.SortCriteria;
+import com.sismics.docs.rest.annotation.RequireAdminType;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
 import com.sismics.rest.util.ValidationUtil;
@@ -31,7 +32,7 @@ import java.util.List;
 
 /**
  * ACL REST resources.
- * 
+ *
  * @author bgamard
  */
 @Path("/acl")
@@ -63,6 +64,7 @@ public class AclResource extends BaseResource {
      * @return Response
      */
     @PUT
+    @RequireAdminType({"SECURITY_ADMIN"})
     public Response add(@FormParam("source") String sourceId,
             @FormParam("perm") String permStr,
             @FormParam("target") String targetName,
@@ -70,32 +72,32 @@ public class AclResource extends BaseResource {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
-        
+
         // Validate input
         ValidationUtil.validateRequired(sourceId, "source");
         PermType perm = PermType.valueOf(ValidationUtil.validateLength(permStr, "perm", 1, 30, false));
         AclTargetType type = AclTargetType.valueOf(ValidationUtil.validateLength(typeStr, "type", 1, 10, false));
         targetName = ValidationUtil.validateLength(targetName, "target", 1, 50, false);
-        
+
         // Does a target has been found?
         String targetId = SecurityUtil.getTargetIdFromName(targetName, type);
         if (targetId == null) {
             throw new ClientException("InvalidTarget", MessageFormat.format("This target does not exist: {0}", targetName));
         }
-        
+
         // Check permission on the source by the principal
         AclDao aclDao = new AclDao();
         if (!aclDao.checkPermission(sourceId, PermType.WRITE, getTargetIdList(null))) {
             throw new ForbiddenClientException();
         }
-        
+
         // Create the ACL
         Acl acl = new Acl();
         acl.setSourceId(sourceId);
         acl.setPerm(perm);
         acl.setTargetId(targetId);
         acl.setType(AclType.USER);
-        
+
         // Avoid duplicates
         if (!aclDao.checkPermission(acl.getSourceId(), acl.getPerm(), Lists.newArrayList(acl.getTargetId()))) {
             aclDao.create(acl, principal.getId());
@@ -116,10 +118,10 @@ public class AclResource extends BaseResource {
                     .add("type", type.name());
             return Response.ok().entity(response.build()).build();
         }
-        
+
         return Response.ok().entity(Json.createObjectBuilder().build()).build();
     }
-    
+
     /**
      * Deletes an ACL.
      *
@@ -135,7 +137,7 @@ public class AclResource extends BaseResource {
      * @apiError (client) AclError Cannot delete base ACL on a document or a tag
      * @apiPermission user
      * @apiVersion 1.5.0
-     * 
+     *
      * @param sourceId Source ID
      * @param permStr Permission
      * @param targetId Target ID
@@ -143,6 +145,7 @@ public class AclResource extends BaseResource {
      */
     @DELETE
     @Path("{sourceId: [a-z0-9\\-]+}/{perm: [A-Z]+}/{targetId: [a-z0-9\\-]+}")
+    @RequireAdminType({"SECURITY_ADMIN"})
     public Response delete(
             @PathParam("sourceId") String sourceId,
             @PathParam("perm") String permStr,
@@ -150,7 +153,7 @@ public class AclResource extends BaseResource {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
-        
+
         // Validate input
         ValidationUtil.validateRequired(sourceId, "source");
         PermType perm = PermType.valueOf(ValidationUtil.validateLength(permStr, "perm", 1, 30, false));
@@ -161,7 +164,7 @@ public class AclResource extends BaseResource {
         if (!aclDao.checkPermission(sourceId, PermType.WRITE, getTargetIdList(null))) {
             throw new ForbiddenClientException();
         }
-        
+
         // Cannot delete R/W on a source document if the target is the creator
         DocumentDao documentDao = new DocumentDao();
         Document document = documentDao.getById(sourceId);
@@ -186,13 +189,13 @@ public class AclResource extends BaseResource {
         event.setPerm(perm);
         event.setTargetId(targetId);
         ThreadLocalContext.get().addAsyncEvent(event);
-        
+
         // Always return OK
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("status", "ok");
         return Response.ok().entity(response.build()).build();
     }
-    
+
     /**
      * Search possible ACL target.
      *
@@ -208,7 +211,7 @@ public class AclResource extends BaseResource {
      * @apiError (client) ValidationError Validation error
      * @apiPermission user
      * @apiVersion 1.5.0
-     * 
+     *
      * @param search Search query
      * @return Response
      */
@@ -218,10 +221,10 @@ public class AclResource extends BaseResource {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
-        
+
         // Validate input
         search = ValidationUtil.validateLength(search, "search", 1, 50, false);
-        
+
         // Search users
         UserDao userDao = new UserDao();
         JsonArrayBuilder users = Json.createArrayBuilder();
@@ -234,7 +237,7 @@ public class AclResource extends BaseResource {
                         .add("name", userDto.getUsername()));
             }
         }
-        
+
         // Search groups
         GroupDao groupDao = new GroupDao();
         JsonArrayBuilder groups = Json.createArrayBuilder();
@@ -246,7 +249,7 @@ public class AclResource extends BaseResource {
                         .add("name", groupDto.getName()));
             }
         }
-        
+
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("users", users)
                 .add("groups", groups);

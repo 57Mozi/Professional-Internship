@@ -36,35 +36,18 @@
           <p class="help-block" ng-show="documentForm.description.$error.maxlength && documentForm.$dirty">{{ 'validation.too_long' | translate }}</p>
         </div>
       </div>
-      <div class="form-group" ng-class="{ 'has-error': !documentForm.createDate.$valid }">
-        <label class="col-sm-2 control-label" for="inputCreateDate">{{ 'document.creation_date' | translate }}</label>
-        <div class="col-sm-10">
-          <div class="input-group">
-            <input type="text" id="inputCreateDate" name="createDate"
-                   current-text="{{ 'directive.datepicker.current' | translate }}"
-                   clear-text="{{ 'directive.datepicker.clear' | translate }}"
-                   close-text="{{ 'directive.datepicker.close' | translate }}"
-                   uib-datepicker-popup="{{ dateFormat }}" class="form-control"
-                   ng-model="document.create_date" datepicker-options="{ startingDay: 1, showWeeks: false }"
-                   is-open="datepickerOpened" ng-disabled="fileIsUploading" />
-            <span class="input-group-btn">
-              <button type="button" class="btn btn-default" ng-click="datepickerOpened = true" ng-disabled="fileIsUploading"><i class="fas fa-calendar"></i></button>
-            </span>
-          </div>
-        </div>
-      </div>
       <div class="form-group">
-        <label class="col-sm-2 control-label" for="inputLanguage">{{ 'document.language' | translate }}</label>
+        <label class="col-sm-2 control-label">创建时间</label>
         <div class="col-sm-10">
-          <select class="form-control" id="inputLanguage" ng-model="document.language" ng-disabled="fileIsUploading">
-            <option ng-repeat="language in acceptedLanguages" value="{{ language.key }}">{{ language.label }}</option>
-          </select>
+          <p class="form-control-static text-muted">由系统在提交时自动生成，用户不能手动选择或修改。</p>
         </div>
       </div>
       <div class="form-group">
         <label class="col-sm-2 control-label" for="inputFiles">{{ 'document.edit.new_files' | translate }}</label>
         <div class="col-sm-10">
-          <input type="file" ngf-select class="form-control" id="inputFiles" ngf-multiple="true" ng-model="newFiles" ng-disabled="fileIsUploading"></input>
+          <input type="file" ngf-select class="form-control" id="inputFiles" ngf-multiple="true" ng-model="newFiles" ng-disabled="fileIsUploading"
+                 ngf-accept="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
+                 ngf-pattern="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"></input>
         </div>
         <div class="col-sm-4" ng-if="orphanFiles.length > 0"
              translate="document.edit.orphan_files"
@@ -80,7 +63,7 @@
 
       <!-- Custom metadata -->
       <div class="form-group"
-           ng ng-repeat="meta in document.metadata"
+           ng-repeat="meta in document.metadata"
            ng-class="{ 'has-error': !documentForm[meta.id].$valid && documentForm.$dirty }">
         <label class="col-sm-2 control-label" for="inputTitle">{{ meta.name }}</label>
         <div class="col-sm-10">
@@ -119,10 +102,107 @@
       </div>
     </fieldset>
 
+    <fieldset ng-init="governmentMetadataCollapsed = true">
+      <legend class="pointer" ng-click="governmentMetadataCollapsed = !governmentMetadataCollapsed">
+        公文属性
+        <span class="pull-right fas" ng-class="governmentMetadataCollapsed ? 'fa-plus' : 'fa-minus'"></span>
+      </legend>
+      <div ng-show="!governmentMetadataCollapsed">
+        <div class="form-group">
+          <label class="col-sm-2 control-label" for="inputClassification">公文分类</label>
+          <div class="col-sm-10">
+            <select class="form-control" id="inputClassification" name="classification" ng-model="document.classification" ng-disabled="fileIsUploading">
+              <option value="">请选择</option>
+              <option value="RECEIVE">收文</option>
+              <option value="SEND">发文</option>
+              <option value="MINUTES">会议纪要</option>
+              <option value="NOTICE">通知公告</option>
+              <option value="REPORT">工作报告</option>
+              <option value="REQUEST">请示报告</option>
+              <option value="INTERNAL">内部文件</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="col-sm-2 control-label" for="inputSecrecyLevel">密级</label>
+          <div class="col-sm-10">
+            <select class="form-control" id="inputSecrecyLevel" name="secrecyLevel" ng-model="document.secrecyLevel" ng-disabled="fileIsUploading">
+              <option value="">请选择</option>
+              <option value="PUBLIC">公开</option>
+              <option value="INTERNAL">内部</option>
+              <option value="SECRET">秘密</option>
+              <option value="CONFIDENTIAL">机密</option>
+              <option value="TOP_SECRET">绝密</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="col-sm-2 control-label" for="inputUrgency">紧急程度</label>
+          <div class="col-sm-10">
+            <select class="form-control" id="inputUrgency" name="urgency" ng-model="document.urgency" ng-disabled="fileIsUploading">
+              <option value="">请选择</option>
+              <option value="NORMAL">普通</option>
+              <option value="URGENT">加急</option>
+              <option value="EMERGENCY">特急</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="col-sm-2 control-label" for="inputDocStatus">状态</label>
+          <div class="col-sm-10">
+            <select class="form-control" id="inputDocStatus" name="docStatus" ng-model="document.docStatus" ng-disabled="fileIsUploading">
+              <option value="">请选择</option>
+              <option value="DRAFT">拟稿</option>
+              <option value="REVIEWING">审核中</option>
+              <option value="APPROVED">已签发</option>
+              <option value="ISSUED">已分发</option>
+              <option value="ARCHIVED">已归档</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="col-sm-2 control-label" for="inputRestrictedUsernames">特殊限定阅读人员</label>
+          <div class="col-sm-10">
+            <input class="form-control" type="text" id="inputRestrictedUsernames"
+                   name="restrictedUsernames" ng-model="document.restrictedUsernames"
+                   ng-disabled="fileIsUploading"
+                   placeholder="可选。填写用户名，多个用户用逗号、分号或空格分隔，例如：clerk archive_admin" />
+            <p class="help-block">留空表示按普通密级和状态权限访问；填写后，该公文只能由名单内人员阅读和下载，特殊限定优先于普通密级权限。</p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="col-sm-2 control-label" for="inputDocNo">文号</label>
+          <div class="col-sm-10">
+            <input ng-maxlength="100" class="form-control" type="text" id="inputDocNo"
+                   placeholder="如：XX发〔2026〕1号" name="docNo" ng-model="document.docNo" ng-disabled="fileIsUploading" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="col-sm-2 control-label" for="inputFromUnit">来文单位</label>
+          <div class="col-sm-10">
+            <div class="input-group">
+              <input type="text" class="form-control" id="inputFromUnit" name="fromUnit"
+                     ng-model="document.fromUnit" ng-disabled="fileIsUploading"
+                     placeholder="请选择或输入来文单位" />
+              <div class="input-group-btn">
+                <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                  <span class="caret"></span>
+                </button>
+                <ul class="dropdown-menu">
+                  <li ng-repeat="dept in departments"><a href="#" ng-click="document.fromUnit = dept.name; $event.preventDefault()">{{ dept.name }}</a></li>
+                  <li ng-if="!departments || departments.length === 0" class="dropdown-header">暂无部门数据</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
     <fieldset ng-init="additionalMetadataCollapsed = true">
       <legend class="pointer" ng-click="additionalMetadataCollapsed = !additionalMetadataCollapsed">
         {{ 'document.edit.additional_metadata' | translate }}
-        <span class="pull-right fas fa-plus"></span>
+        <span class="pull-right fas" ng-class="additionalMetadataCollapsed ? 'fa-plus' : 'fa-minus'"></span>
       </legend>
       <div ng-show="!additionalMetadataCollapsed">
         <div class="form-group" ng-class="{ 'has-error': !documentForm.subject.$valid }">

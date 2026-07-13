@@ -3,6 +3,7 @@ package com.sismics.docs.rest.resource;
 import com.sismics.docs.core.dao.DepartmentDao;
 import com.sismics.docs.core.dao.criteria.DepartmentCriteria;
 import com.sismics.docs.core.model.jpa.Department;
+import com.sismics.docs.rest.annotation.RequireAdminType;
 import com.sismics.docs.rest.constant.BaseFunction;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
@@ -48,6 +49,7 @@ public class DepartmentResource extends BaseResource {
      * @return Response
      */
     @PUT
+    @RequireAdminType({"SYSTEM_ADMIN"})
     public Response create(
             @FormParam("name") String name,
             @FormParam("parentId") String parentId,
@@ -120,6 +122,7 @@ public class DepartmentResource extends BaseResource {
      */
     @POST
     @Path("{id: [a-z0-9\\-]+}")
+    @RequireAdminType({"SYSTEM_ADMIN"})
     public Response update(
             @PathParam("id") String id,
             @FormParam("name") String name,
@@ -195,6 +198,7 @@ public class DepartmentResource extends BaseResource {
      */
     @DELETE
     @Path("{id: [a-z0-9\\-]+}")
+    @RequireAdminType({"SYSTEM_ADMIN"})
     public Response delete(@PathParam("id") String id) {
         if (!authenticate()) {
             throw new ForbiddenClientException();

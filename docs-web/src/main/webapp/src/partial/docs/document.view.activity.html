@@ -1,3 +1,77 @@
-<p class="well-sm">{{ 'document.view.activity.message' | translate }}</p>
+<div class="usage-panel">
+  <div class="usage-intro">
+    <h4><span class="fas fa-clipboard-list"></span> 公文使用情况</h4>
+    <p>本页记录该公文的查看、下载、上传、修改等留痕，可查看“谁在什么时间做了什么操作”。</p>
+  </div>
 
-<audit-log logs="logs" />
+  <div class="row usage-summary">
+    <div class="col-sm-2">
+      <div class="usage-card">
+        <div class="usage-card-value">{{ usageStats.total || 0 }}</div>
+        <div class="usage-card-label">全部使用记录</div>
+      </div>
+    </div>
+    <div class="col-sm-2">
+      <div class="usage-card">
+        <div class="usage-card-value">{{ usageStats.readCount || 0 }}</div>
+        <div class="usage-card-label">查看次数</div>
+      </div>
+    </div>
+    <div class="col-sm-2">
+      <div class="usage-card">
+        <div class="usage-card-value">{{ usageStats.downloadCount || 0 }}</div>
+        <div class="usage-card-label">下载次数</div>
+      </div>
+    </div>
+    <div class="col-sm-2">
+      <div class="usage-card">
+        <div class="usage-card-value">{{ usageStats.uploadCount || 0 }}</div>
+        <div class="usage-card-label">上传次数</div>
+      </div>
+    </div>
+    <div class="col-sm-2">
+      <div class="usage-card">
+        <div class="usage-card-value">{{ usageStats.modifyCount || 0 }}</div>
+        <div class="usage-card-label">修改次数</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel panel-default">
+    <div class="panel-heading">
+      <span class="fas fa-list"></span> 使用明细
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover usage-table">
+        <thead>
+          <tr>
+            <th>操作类型</th>
+            <th>操作人员</th>
+            <th>用户名</th>
+            <th>操作时间</th>
+            <th>来源 IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr ng-repeat="item in usage">
+            <td><span class="label usage-type-label">{{ item.type_name }}</span></td>
+            <td>{{ item.display_name || item.username || '未知用户' }}</td>
+            <td>{{ item.username || '-' }}</td>
+            <td>{{ item.create_date | date:'yyyy-MM-dd HH:mm:ss' }}</td>
+            <td>{{ item.client_ip || '-' }}</td>
+          </tr>
+          <tr ng-if="!usage || usage.length === 0">
+            <td colspan="5" class="text-center text-muted pd-30">暂无使用记录</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel panel-default" ng-if="logs && logs.length > 0">
+    <div class="panel-heading">
+      <span class="fas fa-shield-alt"></span> 审计补充记录
+    </div>
+    <audit-log logs="logs" />
+  </div>
+</div>

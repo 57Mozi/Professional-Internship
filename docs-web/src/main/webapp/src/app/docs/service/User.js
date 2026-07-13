@@ -3,7 +3,7 @@
 /**
  * User service.
  */
-angular.module('docs').factory('User', function(Restangular) {
+angular.module('docs').factory('User', function(Restangular, $http) {
   var userInfo = null;
   
   return {
@@ -22,7 +22,15 @@ angular.module('docs').factory('User', function(Restangular) {
      * Login an user.
      */
     login: function(user) {
-      return Restangular.one('user').post('login', user);
+      var loginData = {};
+      if (user.username) loginData.username = user.username;
+      if (user.password) loginData.password = user.password;
+      if (user.code) loginData.code = user.code;
+      if (user.remember !== undefined) loginData.remember = user.remember;
+      
+      return $http.post('../api/user/login', $.param(loginData), {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+      });
     },
     
     /**

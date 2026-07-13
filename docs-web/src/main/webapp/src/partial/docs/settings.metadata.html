@@ -20,11 +20,11 @@
       <label class="col-sm-2 control-label" for="metadataType">{{ 'settings.metadata.type' | translate }}</label>
       <div class="col-sm-4">
         <select name="type" class="form-control" ng-model="newmetadata.type" id="metadataType" required>
-          <option value="STRING">String (eg. "myvalue")</option>
-          <option value="INTEGER">Integer (eg. "874")</option>
-          <option value="FLOAT">Float (eg. 54.8)</option>
-          <option value="DATE">Date</option>
-          <option value="BOOLEAN">Boolean (true/false)</option>
+          <option value="STRING" translate="settings.metadata.type_string">字符串（例如："myvalue"）</option>
+          <option value="INTEGER" translate="settings.metadata.type_integer">整数（例如：874）</option>
+          <option value="FLOAT" translate="settings.metadata.type_float">浮点数（例如：54.8）</option>
+          <option value="DATE" translate="settings.metadata.type_date">日期</option>
+          <option value="BOOLEAN" translate="settings.metadata.type_boolean">布尔值（真/假）</option>
         </select>
       </div>
       <div class="col-sm-4">

@@ -20,9 +20,13 @@ public class MimeType {
     
     public static final String OFFICE_DOCUMENT = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+    public static final String OFFICE_DOCUMENT_LEGACY = "application/msword";
+
     public static final String OFFICE_PRESENTATION = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
     public static final String OFFICE_SHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    public static final String OFFICE_SHEET_LEGACY = "application/vnd.ms-excel";
 
     public static final String TEXT_PLAIN = "text/plain";
 

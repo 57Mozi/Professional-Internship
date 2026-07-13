@@ -10,7 +10,7 @@ import java.util.Date;
 
 /**
  * Document entity.
- * 
+ *
  * @author bgamard
  */
 @Entity
@@ -22,13 +22,13 @@ public class Document implements Loggable {
     @Id
     @Column(name = "DOC_ID_C", length = 36)
     private String id;
-    
+
     /**
      * User ID.
      */
     @Column(name = "DOC_IDUSER_C", nullable = false, length = 36)
     private String userId;
-    
+
     /**
      * Main file ID.
      */
@@ -40,61 +40,61 @@ public class Document implements Loggable {
      */
     @Column(name = "DOC_LANGUAGE_C", nullable = false, length = 3)
     private String language;
-    
+
     /**
      * Title.
      */
     @Column(name = "DOC_TITLE_C", nullable = false, length = 100)
     private String title;
-    
+
     /**
      * Description.
      */
     @Column(name = "DOC_DESCRIPTION_C", length = 4000)
     private String description;
-    
+
     /**
      * Subject.
      */
     @Column(name = "DOC_SUBJECT_C", length = 500)
     private String subject;
-    
+
     /**
      * Identifer.
      */
     @Column(name = "DOC_IDENTIFIER_C", length = 500)
     private String identifier;
-    
+
     /**
      * Publisher.
      */
     @Column(name = "DOC_PUBLISHER_C", length = 500)
     private String publisher;
-    
+
     /**
      * Format.
      */
     @Column(name = "DOC_FORMAT_C", length = 500)
     private String format;
-    
+
     /**
      * Source.
      */
     @Column(name = "DOC_SOURCE_C", length = 500)
     private String source;
-    
+
     /**
      * Type.
      */
     @Column(name = "DOC_TYPE_C", length = 100)
     private String type;
-    
+
     /**
      * Coverage.
      */
     @Column(name = "DOC_COVERAGE_C", length = 100)
     private String coverage;
-    
+
     /**
      * Rights.
      */
@@ -168,6 +168,18 @@ public class Document implements Loggable {
     private String status;
 
     /**
+     * Checked out by user ID.
+     */
+    @Column(name = "DOC_IDCHECKOUTUSER_C", length = 36)
+    private String checkoutUserId;
+
+    /**
+     * Checkout date.
+     */
+    @Column(name = "DOC_CHECKOUTDATE_D")
+    private Date checkoutDate;
+
+    /**
      * Creation date.
      */
     @Column(name = "DOC_CREATEDATE_D", nullable = false)
@@ -184,7 +196,7 @@ public class Document implements Loggable {
      */
     @Column(name = "DOC_DELETEDATE_D")
     private Date deleteDate;
-    
+
     public String getId() {
         return id;
     }
@@ -192,7 +204,7 @@ public class Document implements Loggable {
     public void setId(String id) {
         this.id = id;
     }
-    
+
     public String getLanguage() {
         return language;
     }
@@ -200,7 +212,7 @@ public class Document implements Loggable {
     public void setLanguage(String language) {
         this.language = language;
     }
-    
+
     public String getUserId() {
         return userId;
     }
@@ -233,7 +245,7 @@ public class Document implements Loggable {
     public void setDescription(String description) {
         this.description = description;
     }
-    
+
     public String getSubject() {
         return subject;
     }
@@ -249,7 +261,7 @@ public class Document implements Loggable {
     public void setIdentifier(String identifier) {
         this.identifier = identifier;
     }
-    
+
     public String getPublisher() {
         return publisher;
     }
@@ -419,6 +431,24 @@ public class Document implements Loggable {
 
     public Document setStatus(String status) {
         this.status = status;
+        return this;
+    }
+
+    public String getCheckoutUserId() {
+        return checkoutUserId;
+    }
+
+    public Document setCheckoutUserId(String checkoutUserId) {
+        this.checkoutUserId = checkoutUserId;
+        return this;
+    }
+
+    public Date getCheckoutDate() {
+        return checkoutDate;
+    }
+
+    public Document setCheckoutDate(Date checkoutDate) {
+        this.checkoutDate = checkoutDate;
         return this;
     }
 

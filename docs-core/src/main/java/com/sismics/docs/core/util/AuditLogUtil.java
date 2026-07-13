@@ -29,8 +29,9 @@ public class AuditLogUtil {
             auditLog.setId(UUID.randomUUID().toString());
             auditLog.setCreateDate(new Date());
             auditLog.setUserId(userId != null ? userId : "SYSTEM");
-            auditLog.setUsername("SYSTEM"); // Will be updated by the REST layer if needed
+            auditLog.setUsername("SYSTEM");
             auditLog.setAction(type.name());
+            auditLog.setClassEntity(entity != null ? entity.getClass().getSimpleName() : "UNKNOWN");
             if (entity != null) {
                 auditLog.setTargetId(getEntityId(entity));
                 auditLog.setDetail(entity.getClass().getSimpleName() + " " + type.name().toLowerCase());

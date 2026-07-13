@@ -74,8 +74,8 @@
     </dependency>
 
     <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
     </dependency>
     
     <dependency>
@@ -186,6 +186,10 @@
                   <value>dev</value>
                 </systemProperty>
               </systemProperties>
+              <httpConnector>
+                <host>0.0.0.0</host>
+                <port>${jetty.port}</port>
+              </httpConnector>
               <webApp>
                 <contextPath>/docs-web</contextPath>
                 <overrideDescriptor>${project.basedir}/src/dev/main/webapp/web-override.xml</overrideDescriptor>

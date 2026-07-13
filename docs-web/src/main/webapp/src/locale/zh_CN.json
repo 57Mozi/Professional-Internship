@@ -106,7 +106,11 @@
         "upload_error": "上传失败",
         "upload_error_quota": "已达到您的限额",
         "drop_zone": "将文件拖放至此处上传",
-        "add_files": "添加文件"
+        "add_files": "添加文件",
+        "filename": "文件名",
+        "type": "类型",
+        "size": "大小",
+        "version": "版本"
       },
       "workflow": {
         "workflow": "工作流程",
@@ -117,7 +121,11 @@
         "full_name": "<strong>{{ name }}</strong>开始于{{ create_date | date }}",
         "cancel_workflow": "取消当前的工作流程",
         "cancel_workflow_title": "取消工作流程",
-        "cancel_workflow_message": "你真的想取消当前的工作流程吗？"
+        "cancel_workflow_message": "你真的想取消当前的工作流程吗？",
+        "step_type": "类型",
+        "step_name": "名称",
+        "step_target": "处理人",
+        "step_validation": "验证状态"
       },
       "permissions": {
         "permissions": "权限",
@@ -162,13 +170,16 @@
       "add_new_document": "添加至新文档",
       "latest_activity": "最新活动",
       "footer_sismics": "由<a href=\"https://www.sismics.com\" target=\"_blank\">Sismics</a>精心制作",
-      "api_documentation": "API 存档",
-      "feedback": "欢迎提供反馈意见"
+      "api_documentation": "API 文档",
+      "feedback": "欢迎提供反馈意见",
+      "workflow_document_list": "分配给你的文档",
+      "select_all": "全选",
+      "select_none": "取消全选"
     },
     "pdf": {
       "export_title": "以PDF形式导出",
-      "export_metadata": "到处元数据",
-      "export_comments": "到处评论",
+      "export_metadata": "导出元数据",
+      "export_comments": "导出评论",
       "fit_to_page": "将图像与页面适配",
       "margin": "边缘",
       "millimeter": "毫米"
@@ -184,6 +195,10 @@
       "previous": "上一个",
       "next": "下一个",
       "not_found": "文件未找到"
+    },
+    "edit": {
+      "title": "编辑文件",
+      "name": "文件名"
     }
   },
   "tag": {
@@ -246,6 +261,10 @@
     "menu_vocabularies": "词条",
     "menu_configuration": "配置",
     "menu_inbox": "收件箱扫描",
+    "menu_file_importer": "批量文件导入",
+    "menu_metadata": "自定义元数据",
+    "menu_monitoring": "系统监控",
+    "menu_ldap": "LDAP 认证",
     "menu_server_logs": "服务器日志",
     "user": {
       "title": "用户 <small>管理</small>",
@@ -264,7 +283,7 @@
         "email": "邮箱",
         "groups": "群组",
         "storage_quota": "存储限额",
-        "storage_quota_placeholder": "存储限额 (in MB)",
+        "storage_quota_placeholder": "存储限额 (MB)",
         "password": "密码",
         "password_confirm": "密码 (确认)",
         "disabled": "禁用用户",
@@ -291,7 +310,8 @@
         "type_validate": "验证",
         "target": "分配给",
         "target_help": "<strong>批准：</strong>审核并继续工作流程<strong>验证：</strong>接受或拒绝审核",
-        "add_step": "添加工作流程步骤"
+        "add_step": "添加工作流程步骤",
+        "action_type_title": "操作类型"
       }
     },
     "security": {
@@ -401,13 +421,61 @@
       "value": "值",
       "order": "顺序",
       "new_entry": "新输入"
+    },
+    "metadata": {
+      "title": "自定义元数据配置",
+      "message": "您可以在此处为文档添加自定义元数据，例如内部标识符或到期日期。请注意，创建后无法更改元数据类型。",
+      "name": "元数据名称",
+      "type": "元数据类型",
+      "type_string": "字符串（例如：\"myvalue\"）",
+      "type_integer": "整数（例如：874）",
+      "type_float": "浮点数（例如：54.8）",
+      "type_date": "日期",
+      "type_boolean": "布尔值（真/假）"
+    },
+    "monitoring": {
+      "background_tasks": "后台任务",
+      "queued_tasks": "当前有 {{ count }} 个排队任务。",
+      "queued_tasks_explain": "文件处理、缩略图创建、索引更新、光学字符识别均为后台任务。大量未处理任务将导致搜索结果不完整。",
+      "server_logs": "服务器日志",
+      "log_date": "日期",
+      "log_tag": "标签",
+      "log_message": "信息",
+      "indexing": "索引",
+      "indexing_info": "如果您发现搜索结果有差异，可以尝试执行完全重新索引。在此操作完成之前，搜索结果将不完整。"
+    },
+    "fileimporter": {
+      "title": "批量文件导入",
+      "advanced_users": "仅供高级用户使用！",
+      "need_intro": "如果您需要：",
+      "need_1": "一次性导入一个目录的文件",
+      "need_2": "扫描目录中的新文件并导入",
+      "line_1": "前往 <a href=\"https://github.com/sismics/docs/releases\">sismics/docs/releases</a> 下载适合您系统的文件导入工具。",
+      "line_2": "按照<a href=\"https://github.com/sismics/docs/tree/master/docs-importer\">这里的说明</a>使用该工具。",
+      "line_3": "您的文件将根据文件导入器配置导入到文档中。",
+      "download": "下载",
+      "instructions": "使用说明"
+    },
+    "ldap": {
+      "title": "LDAP 认证",
+      "enabled": "启用 LDAP 认证",
+      "host": "LDAP 主机名",
+      "port": "LDAP 端口（默认 389）",
+      "usessl": "启用 SSL (ldaps)",
+      "admin_dn": "管理员 DN",
+      "admin_password": "管理员密码",
+      "base_dn": "基础搜索 DN",
+      "filter": "搜索过滤器（必须包含 USERNAME，例如 \"(uid=USERNAME)\"）",
+      "default_email": "LDAP 用户默认邮箱",
+      "default_storage": "LDAP 用户默认存储空间",
+      "saved": "LDAP 配置保存成功"
     }
   },
   "feedback": {
     "title": "欢迎提供反馈意见",
-    "message": "您是否对机关事业单位电子文档管理系统有任何建议或疑问？我们愿意倾听您的反馈意见！",
+    "message": "您是否对Teedy有任何建议或疑问？我们愿意倾听您的反馈意见！",
     "sent_title": "反馈意见已发送",
-    "sent_message": "非常感谢您的反馈意见！这将帮我们进一步改进机关事业单位电子文档管理系统从而更好的为您提供服务。"
+    "sent_message": "非常感谢您的反馈意见！这将帮我们进一步改进Teedy从而更好的为您提供服务。"
   },
   "import": {
     "title": "输入",
@@ -477,6 +545,11 @@
     "REJECTED": "拒绝",
     "VALIDATED": "验证"
   },
+  "action_type": {
+    "ADD_TAG": "添加标签",
+    "REMOVE_TAG": "移除标签",
+    "PROCESS_FILES": "处理文件"
+  },
   "validation": {
     "required": "必填",
     "too_short": "过短",
@@ -490,7 +563,7 @@
     "previous": "上一个",
     "next": "下一个",
     "first": "第一",
-    "last": "持续"
+    "last": "末页"
   },
   "ok": "确认",
   "cancel": "取消",

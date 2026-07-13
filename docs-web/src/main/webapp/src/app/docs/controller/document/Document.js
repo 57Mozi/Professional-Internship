@@ -116,6 +116,45 @@ angular.module('docs').controller('Document', function ($scope, $rootScope, $tim
   });
 
   /**
+   * 获取总页数。
+   */
+  $scope.getTotalPages = function () {
+    return Math.max(1, Math.ceil(($scope.totalDocuments || 0) / parseInt($scope.limit)));
+  };
+
+  /**
+   * 获取底部分页显示的页码。
+   */
+  $scope.getPageNumbers = function () {
+    var total = $scope.getTotalPages();
+    var start = Math.max(1, $scope.currentPage - 2);
+    var end = Math.min(total, start + 4);
+    start = Math.max(1, end - 4);
+    var pages = [];
+    for (var i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
+
+  /**
+   * 跳转到指定页。
+   */
+  $scope.goToPage = function (page, $event) {
+    if ($event) {
+      $event.preventDefault();
+      $event.stopPropagation();
+    }
+    var total = $scope.getTotalPages();
+    if (page < 1 || page > total || page === $scope.currentPage) {
+      return;
+    }
+    $scope.currentPage = page;
+    $scope.offset = ($scope.currentPage - 1) * parseInt($scope.limit);
+    $scope.pageDocuments();
+  };
+
+  /**
    * Watch for display mode change.
    */
   $scope.$watch('displayMode', function (next) {

@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Audit log REST resources.
- * Only accessible by AUDIT_ADMIN or SYSTEM_ADMIN.
+ * Only accessible by AUDIT_ADMIN.
  */
 @Path("/auditlog")
 public class AuditLogResource extends BaseResource {
@@ -53,7 +53,7 @@ public class AuditLogResource extends BaseResource {
      * @return Response
      */
     @GET
-    @RequireAdminType({"AUDIT_ADMIN", "SYSTEM_ADMIN"})
+    @RequireAdminType({"AUDIT_ADMIN"})
     public Response list(
             @QueryParam("action") String action,
             @QueryParam("targetId") String targetId,

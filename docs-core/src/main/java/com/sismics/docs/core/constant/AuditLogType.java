@@ -19,5 +19,35 @@ public enum AuditLogType {
     /**
      * Delete.
      */
-    DELETE
+    DELETE,
+
+    /**
+     * Checkout.
+     */
+    CHECKOUT,
+
+    /**
+     * Checkin.
+     */
+    CHECKIN,
+
+    /**
+     * Access denied.
+     */
+    ACCESS_DENIED,
+
+    /**
+     * Classified document access.
+     */
+    SECRET_LEVEL_ACCESS,
+
+    /**
+     * Export.
+     */
+    EXPORT,
+
+    /**
+     * Mass operation.
+     */
+    MASS_OPERATION
 }

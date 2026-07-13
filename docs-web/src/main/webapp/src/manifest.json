@@ -1,8 +1,8 @@
 {
-  "name": "机关事业单位电子文档管理系统",
-  "short_name": "电子文档管理系统",
-  "theme_color": "#8B0000",
-  "background_color": "#FFFFFF",
+  "name": "机关事业单位电子公文管理系统",
+  "short_name": "电子公文管理",
+  "theme_color": "#c41230",
+  "background_color": "#ffffff",
   "display": "standalone",
   "Scope": "/",
   "start_url": "/",

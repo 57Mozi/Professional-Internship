@@ -254,4 +254,51 @@ public class FileDao {
         q.setMaxResults(limit);
         return q.getResultList();
     }
+
+    /**
+     * Get all versions of files for a document.
+     *
+     * @param documentId Document ID
+     * @return List of files ordered by version
+     */
+    public List<File> getAllVersionsByDocumentId(String documentId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        TypedQuery<File> q = em.createQuery("select f from File f where f.documentId = :documentId and f.deleteDate is null order by f.order asc, f.version desc", File.class);
+        q.setParameter("documentId", documentId);
+        return q.getResultList();
+    }
+
+    /**
+     * Rollback to a specific version.
+     *
+     * @param documentId Document ID
+     * @param versionId Version ID
+     * @param userId User ID
+     * @return True if rollback was successful
+     */
+    public boolean rollbackToVersion(String documentId, String versionId, String userId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        
+        TypedQuery<File> q = em.createQuery("select f from File f where f.versionId = :versionId and f.deleteDate is null order by f.version desc", File.class);
+        q.setParameter("versionId", versionId);
+        List<File> versionFiles = q.getResultList();
+        
+        if (versionFiles.isEmpty()) {
+            return false;
+        }
+        
+        TypedQuery<File> currentQ = em.createQuery("select f from File f where f.documentId = :documentId and f.latestVersion = true and f.deleteDate is null", File.class);
+        currentQ.setParameter("documentId", documentId);
+        List<File> currentFiles = currentQ.getResultList();
+        
+        for (File currentFile : currentFiles) {
+            currentFile.setLatestVersion(false);
+        }
+        
+        for (File versionFile : versionFiles) {
+            versionFile.setLatestVersion(true);
+        }
+        
+        return true;
+    }
 }

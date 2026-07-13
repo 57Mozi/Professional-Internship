@@ -11,6 +11,36 @@ angular.module('docs').controller('DocumentView', function ($scope, $rootScope, 
     $scope.error = response;
   });
 
+  /**
+   * Returns true if the current document is checked out by the current user.
+   */
+  $scope.isCheckedOutByMe = function () {
+    return $scope.document && $scope.document.checkout_user_id &&
+      $scope.document.checkout_user_id === $rootScope.userInfo.id;
+  };
+
+  /**
+   * Checkout the current document before editing.
+   */
+  $scope.checkoutDocument = function () {
+    Restangular.one('document', $stateParams.id).post('checkout', {}).then(function () {
+      $scope.document.checkout_user_id = $rootScope.userInfo.id;
+      $scope.document.checkout_user_name = $rootScope.userInfo.username;
+      $scope.document.checkout_date = new Date().getTime();
+    });
+  };
+
+  /**
+   * Checkin the current document after editing.
+   */
+  $scope.checkinDocument = function () {
+    Restangular.one('document', $stateParams.id).post('checkin', {}).then(function () {
+      $scope.document.checkout_user_id = null;
+      $scope.document.checkout_user_name = null;
+      $scope.document.checkout_date = null;
+    });
+  };
+
   // Load comments from server
   Restangular.one('comment', $stateParams.id).get().then(function (data) {
     $scope.comments = data.comments;

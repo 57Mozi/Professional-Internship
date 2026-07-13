@@ -1,0 +1,162 @@
+<!-- 电子公文管理仪表盘 -->
+<div class="dashboard">
+  <div class="dashboard-hero">
+    <div>
+      <h2><span class="fas fa-landmark"></span> 机关事业单位电子公文管理系统</h2>
+      <p>面向既有海量电子公文，提供公文导入、分类检索、密级管控、版本追踪、阅读下载统计和合规留痕。</p>
+    </div>
+    <div class="role-chip">
+      当前角色：{{ getCurrentRoleName() }}
+    </div>
+  </div>
+
+  <div class="row stats-cards">
+    <div class="col-lg-3 col-md-6 col-sm-6">
+      <div class="stat-card stat-docs" ng-click="goTo('/document/list')">
+        <div class="stat-card-icon"><span class="fas fa-book"></span></div>
+        <div class="stat-card-body">
+          <div class="stat-card-value">{{ stats.visibleDocuments || 0 }}</div>
+          <div class="stat-card-label">权限内可见公文</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 col-sm-6">
+      <div class="stat-card stat-pending">
+        <div class="stat-card-icon"><span class="fas fa-database"></span></div>
+        <div class="stat-card-body">
+          <div class="stat-card-value">{{ stats.totalDocuments || stats.visibleDocuments || 0 }}</div>
+          <div class="stat-card-label">公文库总量</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 col-sm-6">
+      <div class="stat-card stat-read">
+        <div class="stat-card-icon"><span class="fas fa-code-branch"></span></div>
+        <div class="stat-card-body">
+          <div class="stat-card-value">{{ stats.versionUpdateCount || 0 }}</div>
+          <div class="stat-card-label">版本更迭记录</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 col-sm-6">
+      <div class="stat-card stat-done">
+        <div class="stat-card-icon"><span class="fas fa-users"></span></div>
+        <div class="stat-card-body">
+          <div class="stat-card-value">{{ stats.readCount || 0 }}</div>
+          <div class="stat-card-label">累计阅读记录</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel panel-default quick-actions-panel">
+    <div class="panel-heading">
+        <span class="fas fa-compass"></span> 公文管理入口
+    </div>
+    <div class="panel-body">
+      <a href="#/document/list" class="btn btn-primary btn-quick">
+        <span class="fas fa-search"></span> 公文检索与下载
+      </a>
+      <a href="#/document/add" class="btn btn-success btn-quick" ng-if="canImport()">
+        <span class="fas fa-file-import"></span> 少量公文导入
+      </a>
+      <a href="#/settings/fileimporter" class="btn btn-info btn-quick" ng-if="canImport()">
+        <span class="fas fa-folder-plus"></span> 批量公文导入
+      </a>
+      <a href="#/statistics" class="btn btn-warning btn-quick" ng-if="canImport()">
+        <span class="fas fa-chart-pie"></span> 公文统计分析
+      </a>
+    </div>
+    <div class="panel-footer text-muted">
+      公文导入员负责入库和发布新版本；普通查阅员只在授权密级范围内查看、检索、下载，不能修改公文。
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-7">
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <span class="fas fa-clock"></span> 最近入库公文
+          <a href="#/document/list" class="pull-right small">进入公文检索 &raquo;</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover doc-table dashboard-recent-table" ng-if="recentDocuments.length > 0">
+            <thead>
+              <tr>
+                <th>标题</th>
+                <th>密级</th>
+                <th>版本</th>
+                <th>入库时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr ng-repeat="item in recentDocuments">
+                <td class="td-title">{{ item.title }}</td>
+                <td><span class="label label-default">{{ getSecrecyName(item.secrecy_level || item.secrecyLevel) }}</span></td>
+                <td>v{{ item.version || item.latest_version || 1 }}</td>
+                <td>{{ item.create_date || item.createDate | date:'yyyy-MM-dd' }}</td>
+                <td>
+                  <a href="#/document/view/{{ item.id }}" class="btn btn-xs btn-primary">查看</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="text-center text-muted pd-30" ng-if="!recentDocuments || recentDocuments.length === 0">
+            <span class="fas fa-folder-open" style="font-size:32px;"></span>
+            <p>暂无入库公文，请使用“少量公文导入”或“批量公文导入”建立测试公文库。</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="col-md-5">
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <span class="fas fa-shield-alt"></span> 密级分布
+        </div>
+        <div class="panel-body">
+          <div class="secrecy-stat" ng-repeat="item in secrecyStats">
+            <div class="clearfix">
+              <span>{{ getSecrecyName(item.level || item.secrecy_level) }}</span>
+              <span class="pull-right">{{ item.count }} 份</span>
+            </div>
+            <div class="progress">
+              <div class="progress-bar" ng-style="{ width: percentWidth(item.percentage) }">
+                {{ item.percentage | number:1 }}%
+              </div>
+            </div>
+          </div>
+          <p class="text-muted text-center" ng-if="!secrecyStats || secrecyStats.length === 0">当前角色无全局密级统计权限，仍可查看权限内公文列表。</p>
+        </div>
+      </div>
+
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <span class="fas fa-code-branch"></span> 版本更迭 Top 10
+        </div>
+        <div class="panel-body">
+          <div class="version-item" ng-repeat="item in versionStats | limitTo:5">
+            <a href="#/document/view/{{ item.document_id }}">{{ item.title }}</a>
+            <span class="pull-right label label-info">{{ item.version_count }} 版</span>
+          </div>
+          <p class="text-muted text-center" ng-if="!versionStats || versionStats.length === 0">暂无版本统计或当前角色无统计权限。</p>
+        </div>
+      </div>
+
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <span class="fas fa-chart-line"></span> 使用情况 Top 10
+        </div>
+        <div class="panel-body">
+          <div class="version-item" ng-repeat="item in usageStats | limitTo:5">
+            <span>{{ item.username || item.user_id }}</span>
+            <span class="pull-right label label-success">{{ item.total_count || item.upload_count }} 次</span>
+          </div>
+          <p class="text-muted text-center" ng-if="!usageStats || usageStats.length === 0">暂无使用统计或当前角色无统计权限。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

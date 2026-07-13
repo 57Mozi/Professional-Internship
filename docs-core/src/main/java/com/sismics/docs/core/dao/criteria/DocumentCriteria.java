@@ -108,6 +108,16 @@ public class DocumentCriteria {
      */
     private Integer userClearanceLevel;
 
+    /**
+     * Current user ID for business access policy filtering.
+     */
+    private String currentUserId;
+
+    /**
+     * If true, skip government business access policy.
+     */
+    private boolean skipBusinessAccessPolicy;
+
     public List<String> getTargetIdList() {
         return targetIdList;
     }
@@ -246,5 +256,21 @@ public class DocumentCriteria {
 
     public void setUserClearanceLevel(Integer userClearanceLevel) {
         this.userClearanceLevel = userClearanceLevel;
+    }
+
+    public String getCurrentUserId() {
+        return currentUserId;
+    }
+
+    public void setCurrentUserId(String currentUserId) {
+        this.currentUserId = currentUserId;
+    }
+
+    public boolean isSkipBusinessAccessPolicy() {
+        return skipBusinessAccessPolicy;
+    }
+
+    public void setSkipBusinessAccessPolicy(boolean skipBusinessAccessPolicy) {
+        this.skipBusinessAccessPolicy = skipBusinessAccessPolicy;
     }
 }

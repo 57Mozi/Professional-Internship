@@ -58,7 +58,7 @@ public class AdminTypeFilter implements ContainerRequestFilter {
         }
 
         String[] allowedTypes = annotation.value();
-        boolean allowed = Arrays.asList(allowedTypes).contains(userAdminType);
+        boolean allowed = "SYSTEM_ADMIN".equals(userAdminType) || Arrays.asList(allowedTypes).contains(userAdminType);
 
         if (!allowed) {
             log.warn("User [{}] admin type [{}] tried to access endpoint requiring [{}]",

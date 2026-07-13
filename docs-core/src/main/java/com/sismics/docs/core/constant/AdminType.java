@@ -4,10 +4,11 @@ package com.sismics.docs.core.constant;
  * Administrator type for government document management system.
  */
 public enum AdminType {
-    SYSTEM_ADMIN("系统管理员"),
-    SECURITY_ADMIN("安全管理员"),
-    AUDIT_ADMIN("审计管理员"),
-    NON_ADMIN("非管理员");
+    SYSTEM_ADMIN("超级管理员"),
+    SECURITY_ADMIN("保密管理员"),
+    ARCHIVE_ADMIN("档案管理员"),
+    AUDIT_ADMIN("安全审计员"),
+    NON_ADMIN("科室经办人");
 
     private final String label;
 

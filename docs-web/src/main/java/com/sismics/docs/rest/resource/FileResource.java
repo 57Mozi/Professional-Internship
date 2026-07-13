@@ -4,6 +4,8 @@ import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import com.google.common.io.ByteStreams;
 import com.sismics.docs.core.constant.PermType;
+import com.sismics.docs.core.constant.SecrecyLevel;
+import com.sismics.docs.core.constant.UserSecrecyLevel;
 import com.sismics.docs.core.dao.AclDao;
 import com.sismics.docs.core.dao.DocumentDao;
 import com.sismics.docs.core.dao.FileDao;
@@ -13,6 +15,7 @@ import com.sismics.docs.core.event.DocumentUpdatedAsyncEvent;
 import com.sismics.docs.core.event.FileDeletedAsyncEvent;
 import com.sismics.docs.core.event.FileUpdatedAsyncEvent;
 import com.sismics.docs.core.model.context.AppContext;
+import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.util.DirectoryUtil;
@@ -89,6 +92,7 @@ public class FileResource extends BaseResource {
      */
     @PUT
     @Consumes("multipart/form-data")
+    @com.sismics.docs.rest.annotation.RequireAdminType({"ARCHIVE_ADMIN"})
     public Response add(
             @FormDataParam("id") String documentId,
             @FormDataParam("previousFileId") String previousFileId,
@@ -110,6 +114,7 @@ public class FileResource extends BaseResource {
             if (documentDto == null) {
                 throw new NotFoundException();
             }
+            checkDocumentWritableLock(documentDto);
         }
         
         // Keep unencrypted data temporary on disk
@@ -128,6 +133,9 @@ public class FileResource extends BaseResource {
         try {
             String fileId = FileUtil.createFile(name, previousFileId, unencryptedFile, fileSize, documentDto == null ?
                     null : documentDto.getLanguage(), principal.getId(), documentId);
+            if (documentId != null) {
+                recordDocumentAccess(documentId, previousFileId == null ? "UPLOAD" : "VERSION_UPDATE");
+            }
 
             // Always return OK
             JsonObjectBuilder response = Json.createObjectBuilder()
@@ -185,6 +193,7 @@ public class FileResource extends BaseResource {
         if (file == null || documentDto == null) {
             throw new NotFoundException();
         }
+        checkDocumentWritableLock(documentDto);
         
         // Check that the file is orphan
         if (file.getDocumentId() != null) {
@@ -195,6 +204,7 @@ public class FileResource extends BaseResource {
         file.setDocumentId(documentId);
         file.setOrder(fileDao.getByDocumentId(principal.getId(), documentId).size());
         fileDao.update(file);
+        recordDocumentAccess(documentId, "UPLOAD");
         
         // Raise a new file updated event and document updated event (it wasn't sent during file creation)
         try {
@@ -249,6 +259,7 @@ public class FileResource extends BaseResource {
 
         // Get the file
         File file = findFile(id, null);
+        checkDocumentWritableLock(file.getDocumentId());
 
         // Validate input data
         name = ValidationUtil.validateLength(name, "name", 1, 200, false);
@@ -299,6 +310,7 @@ public class FileResource extends BaseResource {
         if (documentDto == null) {
             throw new NotFoundException();
         }
+        checkDocumentWritableLock(documentDto);
 
         // Get the creating user
         UserDao userDao = new UserDao();
@@ -362,6 +374,7 @@ public class FileResource extends BaseResource {
         if (!aclDao.checkPermission(documentId, PermType.WRITE, getTargetIdList(null))) {
             throw new NotFoundException();
         }
+        checkDocumentWritableLock(documentId);
         
         // Reorder files
         FileDao fileDao = new FileDao();
@@ -420,10 +433,11 @@ public class FileResource extends BaseResource {
         
         // Check document visibility
         if (documentId != null) {
-            AclDao aclDao = new AclDao();
-            if (!aclDao.checkPermission(documentId, PermType.READ, getTargetIdList(shareId))) {
+            DocumentDto documentDto = new DocumentDao().getDocument(documentId, PermType.READ, getTargetIdList(shareId));
+            if (documentDto == null) {
                 throw new NotFoundException();
             }
+            checkGovernmentDocumentReadAccess(documentDto);
         } else if (!authenticated) {
             throw new ForbiddenClientException();
         }
@@ -489,6 +503,63 @@ public class FileResource extends BaseResource {
                 .add("files", files);
         return Response.ok().entity(response.build()).build();
     }
+
+    /**
+     * Rollback to a specific version.
+     *
+     * @api {post} /file/:id/rollback Rollback to a version
+     * @apiName PostFileRollback
+     * @apiGroup File
+     * @apiParam {String} id File ID
+     * @apiParam {String} version_id Version ID to rollback to
+     * @apiSuccess {String} status Status OK
+     * @apiError (client) ForbiddenError Access denied
+     * @apiError (client) NotFound File not found
+     * @apiError (client) RollbackError Rollback failed
+     * @apiPermission user
+     * @apiVersion 1.13.0
+     *
+     * @param id File ID
+     * @param versionId Version ID
+     * @return Response
+     */
+    @POST
+    @Path("{id: [a-z0-9\\-]+}/rollback")
+    public Response rollback(@PathParam("id") String id,
+                            @FormParam("version_id") String versionId) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        ValidationUtil.validateRequired(versionId, "version_id");
+
+        File file = findFile(id, null);
+        if (file == null || file.getDocumentId() == null) {
+            throw new NotFoundException();
+        }
+
+        AclDao aclDao = new AclDao();
+        if (!aclDao.checkPermission(file.getDocumentId(), PermType.WRITE, getTargetIdList(null))) {
+            throw new ForbiddenClientException();
+        }
+        checkDocumentWritableLock(file.getDocumentId());
+
+        FileDao fileDao = new FileDao();
+        boolean success = fileDao.rollbackToVersion(file.getDocumentId(), versionId, principal.getId());
+        if (!success) {
+            throw new ClientException("RollbackError", "Failed to rollback to version");
+        }
+
+        DocumentUpdatedAsyncEvent documentUpdatedAsyncEvent = new DocumentUpdatedAsyncEvent();
+        documentUpdatedAsyncEvent.setUserId(principal.getId());
+        documentUpdatedAsyncEvent.setDocumentId(file.getDocumentId());
+        ThreadLocalContext.get().addAsyncEvent(documentUpdatedAsyncEvent);
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("message", "Rollback to version successful");
+        return Response.ok().entity(response.build()).build();
+    }
     
     /**
      * Deletes a file.
@@ -516,6 +587,7 @@ public class FileResource extends BaseResource {
 
         // Get the file
         File file = findFile(id, null);
+        checkDocumentWritableLock(file.getDocumentId());
 
         // Delete the file
         FileDao fileDao = new FileDao();
@@ -606,6 +678,14 @@ public class FileResource extends BaseResource {
             storedFile = DirectoryUtil.getStorageDirectory().resolve(fileId);
             mimeType = file.getMimeType();
             decrypt = true; // Original files are encrypted
+            if (file.getDocumentId() != null) {
+                DocumentDto documentDto = new DocumentDao().getDocument(file.getDocumentId(), PermType.READ, getTargetIdList(shareId));
+                if (documentDto == null) {
+                    throw new NotFoundException();
+                }
+                checkGovernmentDocumentDownloadAccess(documentDto);
+            }
+            recordDocumentAccess(file.getDocumentId(), "DOWNLOAD");
         }
         
         // Stream the output and decrypt it if necessary
@@ -683,6 +763,8 @@ public class FileResource extends BaseResource {
         if (documentDto == null) {
             throw new NotFoundException();
         }
+        checkGovernmentDocumentDownloadAccess(documentDto);
+        recordDocumentAccess(documentId, "DOWNLOAD");
 
         // Get files associated with this document
         FileDao fileDao = new FileDao();
@@ -785,6 +867,11 @@ public class FileResource extends BaseResource {
         List<File> files = fileDao.getFiles(filesIds);
         for (File file : files) {
             checkFileAccessible(null, file);
+            if (file.getDocumentId() != null) {
+                DocumentDto documentDto = new DocumentDao().getDocument(file.getDocumentId(), PermType.READ, getTargetIdList(null));
+                checkGovernmentDocumentDownloadAccess(documentDto);
+                recordDocumentAccess(file.getDocumentId(), "DOWNLOAD");
+            }
         }
         return files;
     }
@@ -803,10 +890,58 @@ public class FileResource extends BaseResource {
             }
         } else {
             // Check document accessibility
-            AclDao aclDao = new AclDao();
-            if (!aclDao.checkPermission(file.getDocumentId(), PermType.READ, getTargetIdList(shareId))) {
+            DocumentDto documentDto = new DocumentDao().getDocument(file.getDocumentId(), PermType.READ, getTargetIdList(shareId));
+            if (documentDto == null) {
                 throw new ForbiddenClientException();
             }
+            checkGovernmentDocumentReadAccess(documentDto);
+        }
+    }
+
+    private void checkDocumentWritableLock(String documentId) {
+        if (documentId == null) {
+            return;
+        }
+        Document document = new DocumentDao().getById(documentId);
+        if (document == null) {
+            throw new NotFoundException();
+        }
+        if (document.getCheckoutUserId() != null && !document.getCheckoutUserId().equals(principal.getId())) {
+            throw new ClientException("DocumentCheckedOut", "Document is checked out by another user");
+        }
+    }
+
+    private void checkDocumentWritableLock(DocumentDto documentDto) {
+        if (documentDto != null && documentDto.getCheckoutUserId() != null && !documentDto.getCheckoutUserId().equals(principal.getId())) {
+            throw new ClientException("DocumentCheckedOut", "Document is checked out by another user");
+        }
+    }
+
+    private void checkDocumentSecrecyAccess(DocumentDto documentDto) {
+        if (documentDto == null || documentDto.getSecrecyLevel() == null) {
+            return;
+        }
+
+        SecrecyLevel documentLevel;
+        try {
+            documentLevel = SecrecyLevel.valueOf(documentDto.getSecrecyLevel().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new ForbiddenClientException();
+        }
+
+        if (principal.isAnonymous()) {
+            if (documentLevel != SecrecyLevel.PUBLIC) {
+                throw new ForbiddenClientException();
+            }
+            return;
+        }
+
+        User currentUser = new UserDao().getById(principal.getId());
+        UserSecrecyLevel userLevel = currentUser == null ?
+                UserSecrecyLevel.UNCLASSIFIED :
+                UserSecrecyLevel.fromString(currentUser.getSecrecyLevel());
+        if (!userLevel.canAccess(documentLevel)) {
+            throw new ForbiddenClientException();
         }
     }
 }

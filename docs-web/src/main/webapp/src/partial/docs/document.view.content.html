@@ -1,4 +1,9 @@
-<p class="well-sm" ng-bind-html="document.description"></p>
+<div class="official-preview" ng-if="document.description">
+  <div class="official-preview-title">
+    <span class="fas fa-align-left"></span> 公文正文内容
+  </div>
+  <div class="official-preview-body" ng-bind-html="document.description"></div>
+</div>
 <dl class="dl-horizontal">
   <dt ng-if="document.subject">{{ 'document.subject' | translate }}</dt>
   <dd ng-if="document.subject">{{ document.subject }}</dd>
@@ -64,7 +69,9 @@
 
 <!-- List of files -->
 <div class="row upload-zone"
-     ngf-drop="fileDropped($files)"
+     ngf-drop="document.writable && fileDropped($files)"
+     ngf-accept="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
+     ngf-pattern="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
      ngf-drag-over-class="'bg-success'"
      ngf-multiple="true"
      ngf-allow-dir="false">
@@ -112,7 +119,9 @@
                 </li>
                 <li role="separator" class="divider"></li>
                 <li>
-                  <a href ngf-select
+                <a href ngf-select
+                   ngf-accept="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
+                   ngf-pattern="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
                      ngf-change="uploadNewVersion($files, file)"
                      ngf-multiple="false">
                     <span class="fas fa-plus"></span>
@@ -154,10 +163,10 @@
     <thead>
     <tr>
       <th width="3%"></th>
-      <th>Filename</th>
-      <th>Type</th>
-      <th>Size</th>
-      <th width="10%">Version</th>
+      <th translate="document.view.content.filename">文件名</th>
+      <th translate="document.view.content.type">类型</th>
+      <th translate="document.view.content.size">大小</th>
+      <th width="10%" translate="document.view.content.version">版本</th>
       <th></th>
     </tr>
     </thead>
@@ -205,6 +214,8 @@
             <li role="separator" class="divider"></li>
             <li>
               <a href ngf-select
+                 ngf-accept="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
+                 ngf-pattern="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
                  ngf-change="uploadNewVersion($files, file)"
                  ngf-multiple="false">
                 <span class="fas fa-plus"></span>
@@ -237,11 +248,13 @@
   </p>
 </div>
 
-<p class="text-center">
+<p class="text-center" ng-if="document.writable">
   <button class="btn btn-primary" ngf-select
     ngf-change="fileDropped($files, $event)"
     input-file-multiple="multiple"
-    ngf-multiple="true">
+    ngf-multiple="true"
+    ngf-accept="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'"
+    ngf-pattern="'application/pdf,image/*,video/mp4,video/webm,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,text/plain,text/csv'">
     {{ 'document.view.content.add_files' | translate }}
   </button>
 </p>

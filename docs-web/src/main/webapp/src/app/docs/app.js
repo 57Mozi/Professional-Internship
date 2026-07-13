@@ -28,6 +28,24 @@ angular.module('docs',
         }
       }
     })
+    .state('dashboard', {
+      url: '/dashboard',
+      views: {
+        'page': {
+          templateUrl: 'partial/docs/dashboard.html',
+          controller: 'Dashboard'
+        }
+      }
+    })
+    .state('statistics', {
+      url: '/statistics',
+      views: {
+        'page': {
+          templateUrl: 'partial/docs/statistics.html',
+          controller: 'Statistics'
+        }
+      }
+    })
     .state('passwordreset', {
       url: '/passwordreset/:key',
       views: {
@@ -244,6 +262,24 @@ angular.module('docs',
         }
       }
     })
+    .state('settings.department', {
+      url: '/department',
+      views: {
+        'settings': {
+          templateUrl: 'partial/docs/settings.department.html',
+          controller: 'SettingsDepartment'
+        }
+      }
+    })
+    .state('settings.position', {
+      url: '/position',
+      views: {
+        'settings': {
+          templateUrl: 'partial/docs/settings.position.html',
+          controller: 'SettingsPosition'
+        }
+      }
+    })
     .state('settings.ldap', {
       url: '/ldap',
       views: {
@@ -258,7 +294,7 @@ angular.module('docs',
       abstract: true,
       views: {
         'page': {
-          templateUrl: 'partial/docs/document.html',
+          templateUrl: 'partial/docs/document.html?v=20260711-paginationfix',
           controller: 'Document'
         }
       }
@@ -289,6 +325,77 @@ angular.module('docs',
         'document': {
           templateUrl: 'partial/docs/document.edit.html',
           controller: 'DocumentEdit'
+        }
+      }
+    })
+    .state('document.govlist', {
+      url: '/list?type&status',
+      views: {
+        'document': {
+          templateUrl: 'partial/docs/document.govlist.html?v=20260711-paginationfix',
+          controller: 'DocumentGovList'
+        }
+      }
+    })
+    .state('document.incoming', {
+      url: '/incoming',
+      abstract: true,
+      views: {
+        'document': {
+          templateUrl: 'partial/docs/document.incoming.html',
+          controller: 'DocumentIncoming'
+        }
+      }
+    })
+    .state('document.incoming.add', {
+      url: '/add'
+    })
+    .state('document.outgoing', {
+      url: '/outgoing',
+      abstract: true,
+      views: {
+        'document': {
+          templateUrl: 'partial/docs/document.outgoing.html',
+          controller: 'DocumentOutgoing'
+        }
+      }
+    })
+    .state('document.outgoing.add', {
+      url: '/add'
+    })
+    .state('document.todo', {
+      url: '/todo',
+      views: {
+        'document': {
+          templateUrl: 'partial/docs/document.govlist.html?v=20260711-paginationfix',
+          controller: 'DocumentGovList'
+        }
+      }
+    })
+    .state('document.done', {
+      url: '/done',
+      views: {
+        'document': {
+          templateUrl: 'partial/docs/document.govlist.html?v=20260711-paginationfix',
+          controller: 'DocumentGovList'
+        }
+      }
+    })
+    .state('document.mydocs', {
+      url: '/mydocs',
+      views: {
+        'document': {
+          templateUrl: 'partial/docs/document.govlist.html?v=20260711-paginationfix',
+          controller: 'DocumentGovList'
+        }
+      }
+    })
+    .state('document.inbox', {
+      url: '/inbox',
+      views: {
+        'document': {
+          templateUrl: 'partial/docs/document.govlist.html?v=20260711-paginationfix',
+          controller: 'DocumentGovList'
         }
       }
     })

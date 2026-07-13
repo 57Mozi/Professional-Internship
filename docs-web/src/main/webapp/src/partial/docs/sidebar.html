@@ -1,0 +1,143 @@
+<nav class="sidebar" ng-controller="Sidebar">
+  <ul class="sidebar-menu">
+    <li class="menu-group" ng-show="userInfo.admin_type == 'NON_ADMIN' || userInfo.admin_type == 'ARCHIVE_ADMIN' || userInfo.admin_type == 'SYSTEM_ADMIN' || !userInfo.admin_type">
+      <a class="menu-group-title" ng-click="toggleGroup('work')">
+        <span class="fas fa-tachometer-alt"></span>
+        <span>公文管理</span>
+        <span class="arrow" ng-class="{open: isGroupOpen('work')}"
+          >&#9662;</span
+        >
+      </a>
+      <ul class="submenu" ng-show="isGroupOpen('work')">
+        <li ui-sref-active="active">
+          <a href="#/dashboard"> <span class="fas fa-home"></span> 管理仪表盘 </a>
+        </li>
+        <li ui-sref-active="active">
+          <a href="#/document/list">
+            <span class="fas fa-search"></span> 公文查询
+          </a>
+        </li>
+        <li ui-sref-active="active" ng-show="userInfo.admin_type == 'ARCHIVE_ADMIN' || userInfo.admin_type == 'SYSTEM_ADMIN'">
+          <a href="#/document/add">
+            <span class="fas fa-file-import"></span> 公文导入
+          </a>
+        </li>
+        <li ui-sref-active="active" ng-show="userInfo.admin_type == 'ARCHIVE_ADMIN' || userInfo.admin_type == 'SYSTEM_ADMIN'">
+          <a href="#/settings/fileimporter">
+            <span class="fas fa-folder-plus"></span> 批量导入
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    <li class="menu-group">
+      <a class="menu-group-title" ng-click="toggleGroup('personal')">
+        <span class="fas fa-user-circle"></span>
+        <span>个人中心</span>
+        <span class="arrow" ng-class="{open: isGroupOpen('personal')}"
+          >&#9662;</span
+        >
+      </a>
+      <ul class="submenu" ng-show="isGroupOpen('personal')">
+        <li ui-sref-active="active">
+          <a href="#/document/mydocs">
+            <span class="fas fa-folder"></span> 我的可见公文
+          </a>
+        </li>
+        <li ui-sref-active="active">
+          <a href="#/settings/account">
+            <span class="fas fa-id-card"></span> 个人信息
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    <li class="menu-group" ng-show="userInfo.admin_type == 'SYSTEM_ADMIN'">
+      <a class="menu-group-title" ng-click="toggleGroup('admin')">
+        <span class="fas fa-cogs"></span>
+        <span>系统管理</span>
+        <span class="arrow" ng-class="{open: isGroupOpen('admin')}"
+          >&#9662;</span
+        >
+      </a>
+      <ul class="submenu" ng-show="isGroupOpen('admin')">
+        <li ui-sref-active="active">
+          <a href="#/settings/department">
+            <span class="fas fa-building"></span> 部门管理
+          </a>
+        </li>
+        <li ui-sref-active="active">
+          <a href="#/settings/user">
+            <span class="fas fa-users"></span> 用户管理
+          </a>
+        </li>
+        <li ui-sref-active="active">
+          <a href="#/settings/config">
+            <span class="fas fa-sliders-h"></span> 系统配置
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    <li class="menu-group" ng-show="userInfo.admin_type == 'SECURITY_ADMIN'">
+      <a class="menu-group-title" ng-click="toggleGroup('security')">
+        <span class="fas fa-shield-alt"></span>
+        <span>保密管理</span>
+        <span class="arrow" ng-class="{open: isGroupOpen('security')}"
+          >&#9662;</span
+        >
+      </a>
+      <ul class="submenu" ng-show="isGroupOpen('security')">
+        <li ui-sref-active="active">
+          <a href="#/document/list">
+            <span class="fas fa-user-shield"></span> 权限分配
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    <li class="menu-group" ng-show="userInfo.admin_type == 'ARCHIVE_ADMIN'">
+      <a class="menu-group-title" ng-click="toggleGroup('archive')">
+        <span class="fas fa-archive"></span>
+        <span>档案管理</span>
+        <span class="arrow" ng-class="{open: isGroupOpen('archive')}"
+          >&#9662;</span
+        >
+      </a>
+      <ul class="submenu" ng-show="isGroupOpen('archive')">
+        <li ui-sref-active="active">
+          <a href="#/document/list?status=ARCHIVED">
+            <span class="fas fa-folder-open"></span> 归档公文
+          </a>
+        </li>
+        <li ui-sref-active="active">
+          <a href="#/statistics">
+            <span class="fas fa-chart-pie"></span> 统计分析
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    <li class="menu-group" ng-show="userInfo.admin_type == 'AUDIT_ADMIN'">
+      <a class="menu-group-title" ng-click="toggleGroup('audit')">
+        <span class="fas fa-file-alt"></span>
+        <span>安全审计</span>
+        <span class="arrow" ng-class="{open: isGroupOpen('audit')}"
+          >&#9662;</span
+        >
+      </a>
+      <ul class="submenu" ng-show="isGroupOpen('audit')">
+        <li ui-sref-active="active">
+          <a href="#/settings/monitoring">
+            <span class="fas fa-search"></span> 操作日志查询
+          </a>
+        </li>
+      </ul>
+    </li>
+  </ul>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-footer-text">机关事业单位电子公文管理系统</div>
+    <div class="sidebar-footer-version">v1.0</div>
+  </div>
+</nav>

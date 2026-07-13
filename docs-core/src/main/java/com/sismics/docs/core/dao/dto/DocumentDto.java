@@ -3,7 +3,7 @@ package com.sismics.docs.core.dao.dto;
 /**
  * Document DTO.
  *
- * @author bgamard 
+ * @author bgamard
  */
 public class DocumentDto {
     /**
@@ -20,62 +20,62 @@ public class DocumentDto {
      * Title.
      */
     private String title;
-    
+
     /**
      * Description.
      */
     private String description;
-    
+
     /**
      * Subject.
      */
     private String subject;
-    
+
     /**
      * Identifier.
      */
     private String identifier;
-    
+
     /**
      * Publisher.
      */
     private String publisher;
-    
+
     /**
      * Format.
      */
     private String format;
-    
+
     /**
      * Source.
      */
     private String source;
-    
+
     /**
      * Type.
      */
     private String type;
-    
+
     /**
      * Coverage.
      */
     private String coverage;
-    
+
     /**
      * Rights.
      */
     private String rights;
-    
+
     /**
      * Language.
      */
     private String language;
-    
+
     /**
      * Creation date.
      */
     private Long createTimestamp;
-    
+
     /**
      * Update date.
      */
@@ -90,7 +90,7 @@ public class DocumentDto {
      * File count.
      */
     private Integer fileCount;
-    
+
     /**
      * Document creator.
      */
@@ -166,6 +166,21 @@ public class DocumentDto {
      */
     private String status;
 
+    /**
+     * Checkout user ID.
+     */
+    private String checkoutUserId;
+
+    /**
+     * Checkout date.
+     */
+    private Long checkoutTimestamp;
+
+    /**
+     * Checkout user name.
+     */
+    private String checkoutUserName;
+
     public String getId() {
         return id;
     }
@@ -214,7 +229,7 @@ public class DocumentDto {
     public void setIdentifier(String identifier) {
         this.identifier = identifier;
     }
-    
+
     public String getPublisher() {
         return publisher;
     }
@@ -423,5 +438,29 @@ public class DocumentDto {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getCheckoutUserId() {
+        return checkoutUserId;
+    }
+
+    public void setCheckoutUserId(String checkoutUserId) {
+        this.checkoutUserId = checkoutUserId;
+    }
+
+    public Long getCheckoutTimestamp() {
+        return checkoutTimestamp;
+    }
+
+    public void setCheckoutTimestamp(Long checkoutTimestamp) {
+        this.checkoutTimestamp = checkoutTimestamp;
+    }
+
+    public String getCheckoutUserName() {
+        return checkoutUserName;
+    }
+
+    public void setCheckoutUserName(String checkoutUserName) {
+        this.checkoutUserName = checkoutUserName;
     }
 }

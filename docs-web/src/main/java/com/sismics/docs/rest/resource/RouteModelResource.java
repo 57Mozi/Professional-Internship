@@ -14,6 +14,7 @@ import com.sismics.docs.core.model.jpa.RouteModel;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.util.ActionUtil;
 import com.sismics.docs.core.util.jpa.SortCriteria;
+import com.sismics.docs.rest.annotation.RequireAdminType;
 import com.sismics.docs.rest.constant.BaseFunction;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
@@ -28,7 +29,7 @@ import java.util.List;
 
 /**
  * Route model REST resources.
- * 
+ *
  * @author bgamard
  */
 @Path("/routemodel")
@@ -93,6 +94,7 @@ public class RouteModelResource extends BaseResource {
      * @return Response
      */
     @PUT
+    @RequireAdminType({"ARCHIVE_ADMIN"})
     public Response add(@FormParam("name") String name, @FormParam("steps") String steps) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
@@ -279,6 +281,7 @@ public class RouteModelResource extends BaseResource {
      */
     @POST
     @Path("{id: [a-z0-9\\-]+}")
+    @RequireAdminType({"ARCHIVE_ADMIN"})
     public Response update(@PathParam("id") String id,
                            @FormParam("name") String name,
                            @FormParam("steps") String steps) {
@@ -326,6 +329,7 @@ public class RouteModelResource extends BaseResource {
      */
     @DELETE
     @Path("{id: [a-z0-9\\-]+}")
+    @RequireAdminType({"ARCHIVE_ADMIN"})
     public Response delete(@PathParam("id") String id) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
@@ -392,6 +396,47 @@ public class RouteModelResource extends BaseResource {
         // Add ACL
         AclUtil.addAcls(response, id, getTargetIdList(null));
 
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Returns the list of pre-configured route models.
+     *
+     * @api {get} /routemodel/preconfigured Get pre-configured route models
+     * @apiName GetRouteModelPreconfigured
+     * @apiGroup RouteModel
+     * @apiSuccess {Object[]} routemodels List of pre-configured route models
+     * @apiSuccess {String} routemodels.id ID
+     * @apiSuccess {String} routemodels.name Name
+     * @apiSuccess {Number} routemodels.create_date Create date (timestamp)
+     * @apiError (client) ForbiddenError Access denied
+     * @apiPermission user
+     * @apiVersion 1.12.0
+     *
+     * @return Response
+     */
+    @GET
+    @Path("preconfigured")
+    public Response listPreconfigured() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        JsonArrayBuilder routeModels = Json.createArrayBuilder();
+
+        RouteModelDao routeModelDao = new RouteModelDao();
+        List<RouteModelDto> routeModelDtoList = routeModelDao.findByCriteria(new RouteModelCriteria(), null);
+        for (RouteModelDto routeModelDto : routeModelDtoList) {
+            if (routeModelDto.getId().startsWith("pre-config-")) {
+                routeModels.add(Json.createObjectBuilder()
+                        .add("id", routeModelDto.getId())
+                        .add("name", routeModelDto.getName())
+                        .add("create_date", routeModelDto.getCreateTimestamp()));
+            }
+        }
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("routemodels", routeModels);
         return Response.ok().entity(response.build()).build();
     }
 }

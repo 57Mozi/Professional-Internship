@@ -57,6 +57,7 @@ abstract class DbOpenHelper {
         log.info("Opening database and executing incremental updates");
 
         Connection connection = null;
+        boolean completed = false;
 
         exceptions.clear();
 
@@ -106,17 +107,26 @@ abstract class DbOpenHelper {
             log.info(MessageFormat.format("Found database version {0}, new version is {1}, executing database incremental update scripts", oldVersion, currentVersion));
             onUpgrade(oldVersion, currentVersion);
             log.info("Database upgrade complete");
+            completed = true;
         } catch (Exception e) {
             exceptions.add(e);
             log.error("Unable to complete schema update", e);
         } finally {
             try {
-                connection.commit();
+                if (connection != null) {
+                    if (completed) {
+                        connection.commit();
+                    } else {
+                        connection.rollback();
+                    }
+                }
                 if (stmt != null) {
                     stmt.close();
                     stmt = null;
                 }
-                jdbcConnectionAccess.releaseConnection(connection);
+                if (connection != null) {
+                    jdbcConnectionAccess.releaseConnection(connection);
+                }
             } catch (Exception e) {
                 exceptions.add(e);
                 log.error("Unable to close connection", e);
@@ -151,8 +161,9 @@ abstract class DbOpenHelper {
      *
      * @param inputScript Script to execute
      * @throws IOException e
+     * @throws SQLException e
      */
-    private void executeScript(InputStream inputScript) throws IOException {
+    private void executeScript(InputStream inputScript) throws IOException, SQLException {
         List<String> lines = CharStreams.readLines(new InputStreamReader(inputScript));
 
         for (String sql : lines) {
@@ -172,6 +183,7 @@ abstract class DbOpenHelper {
                         log.error("Error executing SQL statement: {}", sql);
                         log.error(e.getMessage());
                     }
+                    throw e;
                 }
             }
         }

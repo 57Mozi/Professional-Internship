@@ -16,7 +16,9 @@
 <div ng-show="document">
   <div class="pull-right btn-group">
     <button class="btn btn-danger" ng-show="document.writable" ng-click="deleteDocument(document)"><span class="fas fa-trash"></span> {{ 'delete' | translate }}</button>
-    <a href="#/document/edit/{{ document.id }}" ng-show="document.writable" class="btn btn-primary"><span class="fas fa-pencil-alt"></span> {{ 'edit' | translate }}</a>
+    <button class="btn btn-warning" ng-show="document.writable && !document.checkout_user_id" ng-click="checkoutDocument()"><span class="fas fa-lock"></span> 签出</button>
+    <button class="btn btn-success" ng-show="document.writable && isCheckedOutByMe()" ng-click="checkinDocument()"><span class="fas fa-unlock"></span> 签入</button>
+    <a href="#/document/edit/{{ document.id }}" ng-show="document.writable && (!document.checkout_user_id || isCheckedOutByMe())" class="btn btn-primary"><span class="fas fa-pencil-alt"></span> {{ 'edit' | translate }}</a>
   </div>
 
   <div class="pull-right dropdown" uib-dropdown>
@@ -61,6 +63,15 @@
       </span>
 	  </p>
 
+    <div class="alert alert-warning" ng-show="document.checkout_user_id && !isCheckedOutByMe()">
+      <span class="fas fa-lock"></span>
+      当前公文已由 {{ document.checkout_user_name || document.checkout_user_id }} 签出，其他用户暂时只能查阅，不能修改。
+    </div>
+    <div class="alert alert-info" ng-show="isCheckedOutByMe()">
+      <span class="fas fa-unlock"></span>
+      当前公文已由你签出，完成修改后请及时签入以释放编辑锁。
+    </div>
+
 	  <ul class="list-inline">
 	    <li ng-repeat="tag in document.tags">
         <span class="label label-info pointer" ng-click="setSearch('tag:' + tag.name)" ng-style="{ 'background': tag.color }" invert-text-color="{{ tag.color }}">{{ tag.name }}</span>
@@ -88,7 +99,7 @@
         </li>
         <li ng-class="{ active: $state.current.name == 'document.view.activity' }">
           <a href="#/document/view/{{ document.id }}/activity">
-            <span class="fas fa-tasks"></span> {{ 'document.view.activity' | translate }}
+            <span class="fas fa-tasks"></span> 使用情况
           </a>
         </li>
       </ul>

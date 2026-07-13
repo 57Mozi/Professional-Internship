@@ -369,6 +369,14 @@ public class LuceneIndexingHandler implements IndexingHandler {
             criteriaList.add("(case d.DOC_SECRECYLEVEL_C when 'PUBLIC' then 1 when 'INTERNAL' then 2 when 'SECRET' then 3 when 'CONFIDENTIAL' then 4 when 'TOP_SECRET' then 5 else 2 end) <= :clearanceLevel");
             parameterMap.put("clearanceLevel", criteria.getUserClearanceLevel());
         }
+        if (!criteria.isSkipBusinessAccessPolicy() && criteria.getCurrentUserId() != null) {
+            String activePolicySql = "select 1 from T_USER_ACCESS_POLICY p where p.UAP_IDUSER_C = :currentUserId and p.UAP_DISABLED_B = false and p.UAP_DELETEDATE_D is null and (p.UAP_STARTDATE_D is null or p.UAP_STARTDATE_D <= CURRENT_TIMESTAMP) and (p.UAP_ENDDATE_D is null or p.UAP_ENDDATE_D >= CURRENT_TIMESTAMP)";
+            String levelSql = "(case d.DOC_SECRECYLEVEL_C when 'PUBLIC' then 1 when 'INTERNAL' then 2 when 'SECRET' then 3 when 'CONFIDENTIAL' then 4 when 'TOP_SECRET' then 5 else 2 end)";
+            String policyLevelSql = "(case p.UAP_MAXSECRECYLEVEL_C when 'PUBLIC' then 1 when 'INTERNAL' then 2 when 'SECRET' then 3 when 'CONFIDENTIAL' then 4 when 'TOP_SECRET' then 5 else 2 end)";
+            criteriaList.add("((not exists (" + activePolicySql + ") and " + levelSql + " <= :clearanceLevel) or exists (" + activePolicySql + " and ((p.UAP_ALLOWEDSECRECYLEVEL_C is not null and p.UAP_ALLOWEDSECRECYLEVEL_C <> '' and position(',' || d.DOC_SECRECYLEVEL_C || ',' in ',' || p.UAP_ALLOWEDSECRECYLEVEL_C || ',') > 0) or ((p.UAP_ALLOWEDSECRECYLEVEL_C is null or p.UAP_ALLOWEDSECRECYLEVEL_C = '') and " + levelSql + " <= " + policyLevelSql + ")) and (p.UAP_ALLOWEDSTATUS_C is null or p.UAP_ALLOWEDSTATUS_C = '' or position(',' || d.DOC_STATUS_C || ',' in ',' || p.UAP_ALLOWEDSTATUS_C || ',') > 0)))");
+            criteriaList.add("(not exists (select 1 from T_DOCUMENT_SCOPE sc where sc.DSC_IDDOCUMENT_C = d.DOC_ID_C and sc.DSC_DELETEDATE_D is null) or exists (select 1 from T_DOCUMENT_SCOPE sc where sc.DSC_IDDOCUMENT_C = d.DOC_ID_C and sc.DSC_DELETEDATE_D is null and sc.DSC_TARGETID_C in (:targetIdList)))");
+            parameterMap.put("currentUserId", criteria.getCurrentUserId());
+        }
 
         criteriaList.add("d.DOC_DELETEDATE_D is null");
 

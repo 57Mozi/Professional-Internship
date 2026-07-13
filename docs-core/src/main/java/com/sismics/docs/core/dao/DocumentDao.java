@@ -18,13 +18,13 @@ import java.util.UUID;
 
 /**
  * Document DAO.
- * 
+ *
  * @author bgamard
  */
 public class DocumentDao {
     /**
      * Creates a new document.
-     * 
+     *
      * @param document Document
      * @param userId User ID
      * @return New ID
@@ -32,18 +32,20 @@ public class DocumentDao {
     public String create(Document document, String userId) {
         // Create the UUID
         document.setId(UUID.randomUUID().toString());
-        document.setUpdateDate(new Date());
-        
+        Date now = new Date();
+        document.setCreateDate(now);
+        document.setUpdateDate(now);
+
         // Create the document
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         em.persist(document);
-        
+
         // Create audit log
         AuditLogUtil.create(document, AuditLogType.CREATE, userId);
-        
+
         return document.getId();
     }
-    
+
     /**
      * Returns the list of all active documents.
      *
@@ -61,7 +63,7 @@ public class DocumentDao {
 
     /**
      * Returns the list of all active documents from a user.
-     * 
+     *
      * @param userId User ID
      * @return List of documents
      */
@@ -71,10 +73,10 @@ public class DocumentDao {
         q.setParameter("userId", userId);
         return q.getResultList();
     }
-    
+
     /**
      * Returns an active document with permission checking.
-     * 
+     *
      * @param id Document ID
      * @param perm Permission needed
      * @param targetIdList List of targets
@@ -89,11 +91,14 @@ public class DocumentDao {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         StringBuilder sb = new StringBuilder("select distinct d.DOC_ID_C, d.DOC_TITLE_C, d.DOC_DESCRIPTION_C, d.DOC_SUBJECT_C, d.DOC_IDENTIFIER_C, d.DOC_PUBLISHER_C, d.DOC_FORMAT_C, d.DOC_SOURCE_C, d.DOC_TYPE_C, d.DOC_COVERAGE_C, d.DOC_RIGHTS_C, d.DOC_CREATEDATE_D, d.DOC_UPDATEDATE_D, d.DOC_LANGUAGE_C, d.DOC_IDFILE_C,");
         sb.append(" d.DOC_IDCLASSIFICATION_C, d.DOC_SECRECYLEVEL_C, d.DOC_URGENCY_C, d.DOC_DOCNO_C, d.DOC_FROMUNIT_C, d.DOC_IDHANDLERDEPT_C, d.DOC_IDHANDLERUSER_C, d.DOC_DOCDATE_D, d.DOC_RETENTION_C, d.DOC_ARCHIVENO_C, d.DOC_STATUS_C, ");
+        sb.append(" d.DOC_IDCHECKOUTUSER_C, d.DOC_CHECKOUTDATE_D, ");
         sb.append(" (select count(s.SHA_ID_C) from T_SHARE s, T_ACL ac where ac.ACL_SOURCEID_C = d.DOC_ID_C and ac.ACL_TARGETID_C = s.SHA_ID_C and ac.ACL_DELETEDATE_D is null and s.SHA_DELETEDATE_D is null) shareCount, ");
         sb.append(" (select count(f.FIL_ID_C) from T_FILE f where f.FIL_DELETEDATE_D is null and f.FIL_IDDOC_C = d.DOC_ID_C) fileCount, ");
-        sb.append(" u.USE_USERNAME_C ");
+        sb.append(" u.USE_USERNAME_C, ");
+        sb.append(" cu.USE_USERNAME_C checkoutUserName ");
         sb.append(" from T_DOCUMENT d ");
         sb.append(" join T_USER u on d.DOC_IDUSER_C = u.USE_ID_C ");
+        sb.append(" left join T_USER cu on d.DOC_IDCHECKOUTUSER_C = cu.USE_ID_C ");
         sb.append(" where d.DOC_ID_C = :id and d.DOC_DELETEDATE_D is null ");
 
         Query q = em.createNativeQuery(sb.toString());
@@ -105,7 +110,7 @@ public class DocumentDao {
         } catch (NoResultException e) {
             return null;
         }
-        
+
         DocumentDto documentDto = new DocumentDto();
         int i = 0;
         documentDto.setId((String) o[i++]);
@@ -137,26 +142,32 @@ public class DocumentDao {
         documentDto.setRetention((String) o[i++]);
         documentDto.setArchiveNo((String) o[i++]);
         documentDto.setStatus((String) o[i++]);
+        documentDto.setCheckoutUserId((String) o[i++]);
+        Timestamp checkoutDate = (Timestamp) o[i++];
+        if (checkoutDate != null) {
+            documentDto.setCheckoutTimestamp(checkoutDate.getTime());
+        }
         documentDto.setShared(((Number) o[i++]).intValue() > 0);
         documentDto.setFileCount(((Number) o[i++]).intValue());
-        documentDto.setCreator((String) o[i]);
+        documentDto.setCreator((String) o[i++]);
+        documentDto.setCheckoutUserName((String) o[i]);
         return documentDto;
     }
-    
+
     /**
      * Deletes a document.
-     * 
+     *
      * @param id Document ID
      * @param userId User ID
      */
     public void delete(String id, String userId) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
-            
+
         // Get the document
         TypedQuery<Document> dq = em.createQuery("select d from Document d where d.id = :id and d.deleteDate is null", Document.class);
         dq.setParameter("id", id);
         Document documentDb = dq.getSingleResult();
-        
+
         // Delete the document
         Date dateNow = new Date();
         documentDb.setDeleteDate(dateNow);
@@ -166,29 +177,29 @@ public class DocumentDao {
         q.setParameter("documentId", id);
         q.setParameter("dateNow", dateNow);
         q.executeUpdate();
-        
+
         q = em.createQuery("update Acl a set a.deleteDate = :dateNow where a.sourceId = :documentId and a.deleteDate is null");
         q.setParameter("documentId", id);
         q.setParameter("dateNow", dateNow);
         q.executeUpdate();
-        
+
         q = em.createQuery("update DocumentTag dt set dt.deleteDate = :dateNow where dt.documentId = :documentId and dt.deleteDate is not null");
         q.setParameter("documentId", id);
         q.setParameter("dateNow", dateNow);
         q.executeUpdate();
-        
+
         q = em.createQuery("update Relation r set r.deleteDate = :dateNow where (r.fromDocumentId = :documentId or r.toDocumentId = :documentId) and r.deleteDate is not null");
         q.setParameter("documentId", id);
         q.setParameter("dateNow", dateNow);
         q.executeUpdate();
-        
+
         // Create audit log
         AuditLogUtil.create(documentDb, AuditLogType.DELETE, userId);
     }
-    
+
     /**
      * Gets an active document by its ID.
-     * 
+     *
      * @param id Document ID
      * @return Document
      */
@@ -202,10 +213,10 @@ public class DocumentDao {
             return null;
         }
     }
-    
+
     /**
      * Update a document and log the action.
-     * 
+     *
      * @param document Document to update
      * @param userId User ID
      * @return Updated document
@@ -244,10 +255,10 @@ public class DocumentDao {
         documentDb.setArchiveNo(document.getArchiveNo());
         documentDb.setStatus(document.getStatus());
         documentDb.setUpdateDate(new Date());
-        
+
         // Create audit log
         AuditLogUtil.create(documentDb, AuditLogType.UPDATE, userId);
-        
+
         return documentDb;
     }
 
@@ -274,5 +285,52 @@ public class DocumentDao {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         Query query = em.createNativeQuery("select count(d.DOC_ID_C) from T_DOCUMENT d where d.DOC_DELETEDATE_D is null");
         return ((Number) query.getSingleResult()).longValue();
+    }
+
+    /**
+     * Checkout a document.
+     *
+     * @param id Document ID
+     * @param userId User ID
+     * @return True if checkout was successful
+     */
+    public boolean checkout(String id, String userId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query update = em.createQuery("update Document d set d.checkoutUserId = :userId, d.checkoutDate = :date where d.id = :id and d.deleteDate is null and d.checkoutUserId is null");
+        update.setParameter("userId", userId);
+        update.setParameter("date", new Date());
+        update.setParameter("id", id);
+        if (update.executeUpdate() == 0) {
+            return false;
+        }
+
+        Document documentDb = getById(id);
+        AuditLogUtil.create(documentDb, AuditLogType.CHECKOUT, userId);
+        return true;
+    }
+
+    /**
+     * Checkin a document.
+     *
+     * @param id Document ID
+     * @param userId User ID
+     * @return True if checkin was successful
+     */
+    public boolean checkin(String id, String userId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Document documentDb = getById(id);
+        if (documentDb == null || !userId.equals(documentDb.getCheckoutUserId())) {
+            return false;
+        }
+
+        Query update = em.createQuery("update Document d set d.checkoutUserId = null, d.checkoutDate = null where d.id = :id and d.deleteDate is null and d.checkoutUserId = :userId");
+        update.setParameter("id", id);
+        update.setParameter("userId", userId);
+        if (update.executeUpdate() == 0) {
+            return false;
+        }
+
+        AuditLogUtil.create(documentDb, AuditLogType.CHECKIN, userId);
+        return true;
     }
 }

@@ -5,6 +5,8 @@ import com.sismics.docs.core.constant.AclType;
 import com.sismics.docs.core.constant.ConfigType;
 import com.sismics.docs.core.constant.Constants;
 import com.sismics.docs.core.constant.PermType;
+import com.sismics.docs.core.constant.SecrecyLevel;
+import com.sismics.docs.core.constant.UserSecrecyLevel;
 import com.sismics.docs.core.dao.AclDao;
 import com.sismics.docs.core.dao.ContributorDao;
 import com.sismics.docs.core.dao.DocumentDao;
@@ -82,6 +84,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
@@ -99,6 +102,9 @@ import java.util.UUID;
  */
 @Path("/document")
 public class DocumentResource extends BaseResource {
+    private static final List<String> URGENCY_VALUES = Arrays.asList("NORMAL", "URGENT", "EMERGENCY");
+    private static final List<String> STATUS_VALUES = Arrays.asList("DRAFT", "REVIEWING", "APPROVED", "ISSUED", "ARCHIVED", "REJECTED", "DESTROYED");
+
 
     /**
      * Returns a document.
@@ -189,20 +195,8 @@ public class DocumentResource extends BaseResource {
             throw new NotFoundException();
         }
 
-        // Check secrecy level access for non-anonymous users
-        if (!principal.isAnonymous() && documentDto.getSecrecyLevel() != null) {
-            UserDao userDao = new UserDao();
-            User currentUser = userDao.getById(principal.getId());
-            if (currentUser != null && currentUser.getSecrecyLevel() != null) {
-                com.sismics.docs.core.constant.UserSecrecyLevel userLevel =
-                        com.sismics.docs.core.constant.UserSecrecyLevel.fromString(currentUser.getSecrecyLevel());
-                com.sismics.docs.core.constant.SecrecyLevel docLevel =
-                        com.sismics.docs.core.constant.SecrecyLevel.fromString(documentDto.getSecrecyLevel());
-                if (!userLevel.canAccess(docLevel)) {
-                    throw new ForbiddenClientException();
-                }
-            }
-        }
+        checkGovernmentDocumentReadAccess(documentDto);
+        recordDocumentAccess(documentId, "READ");
 
         JsonObjectBuilder document = createDocumentObjectBuilder(documentDto)
                 .add("creator", documentDto.getCreator())
@@ -224,7 +218,15 @@ public class DocumentResource extends BaseResource {
                 .add("handler_user_id", JsonUtil.nullable(documentDto.getHandlerUserId()))
                 .add("retention", JsonUtil.nullable(documentDto.getRetention()))
                 .add("archive_no", JsonUtil.nullable(documentDto.getArchiveNo()))
-                .add("status", JsonUtil.nullable(documentDto.getStatus()));
+                .add("status", JsonUtil.nullable(documentDto.getStatus()))
+                .add("restricted_usernames", JsonUtil.nullable(getRestrictedUsernames(documentId)))
+                .add("checkout_user_id", JsonUtil.nullable(documentDto.getCheckoutUserId()))
+                .add("checkout_user_name", JsonUtil.nullable(documentDto.getCheckoutUserName()));
+        if (documentDto.getCheckoutTimestamp() != null) {
+            document.add("checkout_date", documentDto.getCheckoutTimestamp());
+        } else {
+            document.addNull("checkout_date");
+        }
         if (documentDto.getDocTimestamp() != null) {
             document.add("doc_date", documentDto.getDocTimestamp());
         } else {
@@ -330,6 +332,7 @@ public class DocumentResource extends BaseResource {
      * @apiParam {Boolean} metadata If true, export metadata
      * @apiParam {Boolean} fitimagetopage If true, fit the images to pages
      * @apiParam {Number} margin Margin around the pages, in millimeter
+     * @apiParam {Boolean} watermark If true, add watermark with user info
      * @apiSuccess {String} pdf The whole response is the PDF file
      * @apiError (client) NotFound Document not found
      * @apiError (client) ValidationError Validation error
@@ -341,6 +344,7 @@ public class DocumentResource extends BaseResource {
      * @param metadata Export metadata
      * @param fitImageToPage Fit images to page
      * @param marginStr Margins
+     * @param watermark Add watermark
      * @return Response
      */
     @GET
@@ -350,7 +354,8 @@ public class DocumentResource extends BaseResource {
             @QueryParam("share") String shareId,
             final @QueryParam("metadata") Boolean metadata,
             final @QueryParam("fitimagetopage") Boolean fitImageToPage,
-            @QueryParam("margin") String marginStr) {
+            @QueryParam("margin") String marginStr,
+            @QueryParam("watermark") @DefaultValue("true") Boolean watermark) {
         authenticate();
 
         // Validate input
@@ -362,6 +367,8 @@ public class DocumentResource extends BaseResource {
         if (documentDto == null) {
             throw new NotFoundException();
         }
+        checkGovernmentDocumentDownloadAccess(documentDto);
+        recordDocumentAccess(documentId, "DOWNLOAD");
 
         // Get files
         FileDao fileDao = new FileDao();
@@ -374,10 +381,13 @@ public class DocumentResource extends BaseResource {
             file.setPrivateKey(user.getPrivateKey());
         }
 
+        final String userId = principal.getId();
+        final String userName = principal.getName();
+
         // Convert to PDF
         StreamingOutput stream = outputStream -> {
             try {
-                PdfUtil.convertToPdf(documentDto, fileList, fitImageToPage, metadata, margin, outputStream);
+                PdfUtil.convertToPdf(documentDto, fileList, fitImageToPage, metadata, margin, watermark, userId, userName, outputStream);
             } catch (Exception e) {
                 throw new IOException(e);
             }
@@ -500,6 +510,9 @@ public class DocumentResource extends BaseResource {
         List<TagDto> allTagDtoList = tagDao.findByCriteria(new TagCriteria().setTargetIdList(getTargetIdList(null)), null);
 
         DocumentCriteria documentCriteria = DocumentSearchCriteriaUtil.parseSearchQuery(search, allTagDtoList);
+        if (!StringUtils.isBlank(searchClassification)) {
+            searchClassification = resolveClassificationId(searchClassification);
+        }
         DocumentSearchCriteriaUtil.addHttpSearchParams(
                 documentCriteria,
                 searchBy,
@@ -524,11 +537,12 @@ public class DocumentResource extends BaseResource {
         // Apply secrecy level filtering based on current user's clearance
         UserDao userDao = new UserDao();
         User currentUser = userDao.getById(principal.getId());
-        if (currentUser != null && currentUser.getSecrecyLevel() != null) {
-            com.sismics.docs.core.constant.UserSecrecyLevel userLevel =
-                    com.sismics.docs.core.constant.UserSecrecyLevel.fromString(currentUser.getSecrecyLevel());
-            documentCriteria.setUserClearanceLevel(userLevel.getClearanceLevel());
-        }
+        com.sismics.docs.core.constant.UserSecrecyLevel userLevel =
+                currentUser == null ? com.sismics.docs.core.constant.UserSecrecyLevel.UNCLASSIFIED :
+                        com.sismics.docs.core.constant.UserSecrecyLevel.fromString(currentUser.getSecrecyLevel());
+        documentCriteria.setUserClearanceLevel(userLevel.getClearanceLevel());
+        documentCriteria.setCurrentUserId(principal.getId());
+        documentCriteria.setSkipBusinessAccessPolicy(isBusinessAccessBypassUser());
 
         documentCriteria.setTargetIdList(getTargetIdList(null));
         try {
@@ -569,9 +583,20 @@ public class DocumentResource extends BaseResource {
                     .add("current_step_name", JsonUtil.nullable(documentDto.getCurrentStepName()))
                     .add("highlight", JsonUtil.nullable(documentDto.getHighlight()))
                     .add("file_count", filesCount)
+                    .add("classification_id", JsonUtil.nullable(documentDto.getClassificationId()))
+                    .add("classification", JsonUtil.nullable(documentDto.getClassificationId()))
                     .add("doc_no", JsonUtil.nullable(documentDto.getDocNo()))
+                    .add("docNo", JsonUtil.nullable(documentDto.getDocNo()))
                     .add("secrecy_level", JsonUtil.nullable(documentDto.getSecrecyLevel()))
+                    .add("secrecyLevel", JsonUtil.nullable(documentDto.getSecrecyLevel()))
+                    .add("from_unit", JsonUtil.nullable(documentDto.getFromUnit()))
+                    .add("fromUnit", JsonUtil.nullable(documentDto.getFromUnit()))
+                    .add("doc_date", JsonUtil.nullable(documentDto.getDocTimestamp()))
+                    .add("docDate", JsonUtil.nullable(documentDto.getDocTimestamp()))
+                    .add("retention", JsonUtil.nullable(documentDto.getRetention()))
+                    .add("archive_no", JsonUtil.nullable(documentDto.getArchiveNo()))
                     .add("status", JsonUtil.nullable(documentDto.getStatus()))
+                    .add("docStatus", JsonUtil.nullable(documentDto.getStatus()))
                     .add("tags", createTagsArrayBuilder(tagDtoList));
 
             if (Boolean.TRUE == files) {
@@ -714,6 +739,7 @@ public class DocumentResource extends BaseResource {
      * @return Response
      */
     @PUT
+    @com.sismics.docs.rest.annotation.RequireAdminType({"ARCHIVE_ADMIN"})
     public Response add(
             @FormParam("title") String title,
             @FormParam("description") String description,
@@ -741,7 +767,8 @@ public class DocumentResource extends BaseResource {
             @FormParam("doc_date") String docDateStr,
             @FormParam("retention") String retention,
             @FormParam("archive_no") String archiveNo,
-            @FormParam("status") String status) {
+            @FormParam("status") String status,
+            @FormParam("restricted_usernames") String restrictedUsernames) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -759,6 +786,9 @@ public class DocumentResource extends BaseResource {
         coverage = ValidationUtil.validateLength(coverage, "coverage", 0, 100, true);
         rights = ValidationUtil.validateLength(rights, "rights", 0, 100, true);
         classificationId = ValidationUtil.validateLength(classificationId, "classification_id", 0, 36, true);
+        if (classificationId != null && !classificationId.isEmpty()) {
+            classificationId = resolveClassificationId(classificationId);
+        }
         secrecyLevel = ValidationUtil.validateLength(secrecyLevel, "secrecy_level", 0, 20, true);
         urgency = ValidationUtil.validateLength(urgency, "urgency", 0, 20, true);
         docNo = ValidationUtil.validateLength(docNo, "doc_no", 0, 100, true);
@@ -768,14 +798,20 @@ public class DocumentResource extends BaseResource {
         retention = ValidationUtil.validateLength(retention, "retention", 0, 20, true);
         archiveNo = ValidationUtil.validateLength(archiveNo, "archive_no", 0, 100, true);
         status = ValidationUtil.validateLength(status, "status", 0, 20, true);
+        secrecyLevel = validateSecrecyLevel(secrecyLevel, true);
+        urgency = validateEnumValue(urgency, "urgency", URGENCY_VALUES, true);
+        status = validateEnumValue(status, "status", STATUS_VALUES, true);
         Date docDate = ValidationUtil.validateDate(docDateStr, "doc_date", true);
-        Date createDate = ValidationUtil.validateDate(createDateStr, "create_date", true);
+        validateNotFuture(docDate, "doc_date");
         if (!Constants.SUPPORTED_LANGUAGES.contains(language)) {
             throw new ClientException("ValidationError", MessageFormat.format("{0} is not a supported language", language));
         }
 
         // Check user's secrecy level clearance for document creation
         checkSecrecyLevelPermission(secrecyLevel);
+        if (StringUtils.isBlank(description)) {
+            description = buildDefaultOfficialContent(title, docNo, secrecyLevel, status, fromUnit, retention);
+        }
 
         // Create the document
         Document document = new Document();
@@ -807,11 +843,7 @@ public class DocumentResource extends BaseResource {
             document.setDocDate(docDate);
         }
         document.setLanguage(language);
-        if (createDate == null) {
-            document.setCreateDate(new Date());
-        } else {
-            document.setCreateDate(createDate);
-        }
+        document.setCreateDate(new Date());
 
         // Save the document, create the base ACLs
         document = DocumentUtil.createDocument(document, principal.getId());
@@ -828,6 +860,7 @@ public class DocumentResource extends BaseResource {
         } catch (Exception e) {
             throw new ClientException("ValidationError", e.getMessage());
         }
+        updateDocumentScope(document.getId(), restrictedUsernames);
 
         // Raise a document created event
         DocumentCreatedAsyncEvent documentCreatedAsyncEvent = new DocumentCreatedAsyncEvent();
@@ -876,6 +909,7 @@ public class DocumentResource extends BaseResource {
      */
     @POST
     @Path("{id: [a-z0-9\\-]+}")
+    @com.sismics.docs.rest.annotation.RequireAdminType({"ARCHIVE_ADMIN"})
     public Response update(
             @PathParam("id") String id,
             @FormParam("title") String title,
@@ -904,7 +938,8 @@ public class DocumentResource extends BaseResource {
             @FormParam("doc_date") String docDateStr,
             @FormParam("retention") String retention,
             @FormParam("archive_no") String archiveNo,
-            @FormParam("status") String status) {
+            @FormParam("status") String status,
+            @FormParam("restricted_usernames") String restrictedUsernames) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -922,6 +957,9 @@ public class DocumentResource extends BaseResource {
         coverage = ValidationUtil.validateLength(coverage, "coverage", 0, 100, true);
         rights = ValidationUtil.validateLength(rights, "rights", 0, 100, true);
         classificationId = ValidationUtil.validateLength(classificationId, "classification_id", 0, 36, true);
+        if (classificationId != null && !classificationId.isEmpty()) {
+            classificationId = resolveClassificationId(classificationId);
+        }
         secrecyLevel = ValidationUtil.validateLength(secrecyLevel, "secrecy_level", 0, 20, true);
         urgency = ValidationUtil.validateLength(urgency, "urgency", 0, 20, true);
         docNo = ValidationUtil.validateLength(docNo, "doc_no", 0, 100, true);
@@ -931,8 +969,11 @@ public class DocumentResource extends BaseResource {
         retention = ValidationUtil.validateLength(retention, "retention", 0, 20, true);
         archiveNo = ValidationUtil.validateLength(archiveNo, "archive_no", 0, 100, true);
         status = ValidationUtil.validateLength(status, "status", 0, 20, true);
+        secrecyLevel = validateSecrecyLevel(secrecyLevel, true);
+        urgency = validateEnumValue(urgency, "urgency", URGENCY_VALUES, true);
+        status = validateEnumValue(status, "status", STATUS_VALUES, true);
         Date docDate = ValidationUtil.validateDate(docDateStr, "doc_date", true);
-        Date createDate = ValidationUtil.validateDate(createDateStr, "create_date", true);
+        validateNotFuture(docDate, "doc_date");
         if (language != null && !Constants.SUPPORTED_LANGUAGES.contains(language)) {
             throw new ClientException("ValidationError", MessageFormat.format("{0} is not a supported language", language));
         }
@@ -949,6 +990,7 @@ public class DocumentResource extends BaseResource {
         if (document == null) {
             throw new NotFoundException();
         }
+        checkDocumentWritableLock(document);
 
         // Update the document (only update fields that are provided)
         if (title != null) {
@@ -1017,9 +1059,6 @@ public class DocumentResource extends BaseResource {
         if (language != null) {
             document.setLanguage(language);
         }
-        if (createDate != null) {
-            document.setCreateDate(createDate);
-        }
 
         // Check user's secrecy level clearance if updating secrecy level
         if (secrecyLevel != null) {
@@ -1027,6 +1066,7 @@ public class DocumentResource extends BaseResource {
         }
 
         documentDao.update(document, principal.getId());
+        recordDocumentAccess(id, "MODIFY");
 
         // Update tags
         updateTagList(id, tagList);
@@ -1039,6 +1079,9 @@ public class DocumentResource extends BaseResource {
             MetadataUtil.updateMetadata(document.getId(), metadataIdList, metadataValueList);
         } catch (Exception e) {
             throw new ClientException("ValidationError", e.getMessage());
+        }
+        if (restrictedUsernames != null) {
+            updateDocumentScope(document.getId(), restrictedUsernames);
         }
 
         // Raise a document updated event
@@ -1096,6 +1139,7 @@ public class DocumentResource extends BaseResource {
      */
     @POST
     @Path("{id: [a-z0-9\\-]+}/archive")
+    @com.sismics.docs.rest.annotation.RequireAdminType({"ARCHIVE_ADMIN"})
     public Response archive(@PathParam("id") String id) {
         return transitionStatus(id, "ARCHIVED");
     }
@@ -1135,9 +1179,12 @@ public class DocumentResource extends BaseResource {
         if (document == null) {
             throw new NotFoundException();
         }
+        checkDocumentWritableLock(document);
+        validateEnumValue(newStatus, "status", STATUS_VALUES, false);
 
         document.setStatus(newStatus);
         documentDao.update(document, principal.getId());
+        recordDocumentAccess(id, "MODIFY");
 
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("id", id)
@@ -1154,18 +1201,247 @@ public class DocumentResource extends BaseResource {
         if (docSecrecyLevel == null) {
             return;
         }
+        validateSecrecyLevel(docSecrecyLevel, false);
         UserDao userDao = new UserDao();
         User currentUser = userDao.getById(principal.getId());
-        if (currentUser == null || currentUser.getSecrecyLevel() == null) {
+        if (currentUser == null) {
             throw new ForbiddenClientException();
         }
-        com.sismics.docs.core.constant.UserSecrecyLevel userLevel =
-                com.sismics.docs.core.constant.UserSecrecyLevel.fromString(currentUser.getSecrecyLevel());
-        com.sismics.docs.core.constant.SecrecyLevel documentLevel =
-                com.sismics.docs.core.constant.SecrecyLevel.fromString(docSecrecyLevel);
+        if (currentUser.getSecrecyLevel() == null) {
+            SecrecyLevel documentLevel = SecrecyLevel.fromString(docSecrecyLevel);
+            if (documentLevel == SecrecyLevel.PUBLIC ||
+                documentLevel == SecrecyLevel.INTERNAL) {
+                return;
+            }
+            throw new ForbiddenClientException();
+        }
+        UserSecrecyLevel userLevel =
+                UserSecrecyLevel.fromString(currentUser.getSecrecyLevel());
+        SecrecyLevel documentLevel =
+                SecrecyLevel.fromString(docSecrecyLevel);
         if (!userLevel.canAccess(documentLevel)) {
             throw new ForbiddenClientException();
         }
+    }
+
+    /**
+     * Check read access against document secrecy level.
+     *
+     * @param documentDto Document DTO
+     */
+    private void checkDocumentSecrecyAccess(DocumentDto documentDto) {
+        if (documentDto == null || documentDto.getSecrecyLevel() == null) {
+            return;
+        }
+
+        validateSecrecyLevel(documentDto.getSecrecyLevel(), false);
+        SecrecyLevel documentLevel = SecrecyLevel.fromString(documentDto.getSecrecyLevel());
+        if (principal.isAnonymous()) {
+            if (documentLevel != SecrecyLevel.PUBLIC) {
+                throw new ForbiddenClientException();
+            }
+            return;
+        }
+
+        User currentUser = new UserDao().getById(principal.getId());
+        UserSecrecyLevel userLevel = currentUser == null ?
+                UserSecrecyLevel.UNCLASSIFIED :
+                UserSecrecyLevel.fromString(currentUser.getSecrecyLevel());
+        if (!userLevel.canAccess(documentLevel)) {
+            throw new ForbiddenClientException();
+        }
+    }
+
+    /**
+     * Check that a checked out document is only modified by the checkout owner.
+     *
+     * @param document Document
+     */
+    private void checkDocumentWritableLock(Document document) {
+        if (document != null && document.getCheckoutUserId() != null && !document.getCheckoutUserId().equals(principal.getId())) {
+            throw new ClientException("DocumentCheckedOut", "Document is checked out by another user");
+        }
+    }
+
+    /**
+     * Validate an optional enum-like field.
+     */
+    private String validateEnumValue(String value, String name, List<String> allowedValues, boolean nullable) {
+        if (StringUtils.isBlank(value)) {
+            if (nullable) {
+                return null;
+            }
+            throw new ClientException("ValidationError", MessageFormat.format("{0} is required", name));
+        }
+
+        String normalized = value.toUpperCase();
+        if (!allowedValues.contains(normalized)) {
+            throw new ClientException("ValidationError", MessageFormat.format("{0} is invalid", name));
+        }
+        return normalized;
+    }
+
+    /**
+     * Validate a secrecy level.
+     */
+    private String validateSecrecyLevel(String value, boolean nullable) {
+        if (StringUtils.isBlank(value)) {
+            if (nullable) {
+                return null;
+            }
+            throw new ClientException("ValidationError", "secrecy_level is required");
+        }
+
+        try {
+            return SecrecyLevel.valueOf(value.toUpperCase()).name();
+        } catch (IllegalArgumentException e) {
+            throw new ClientException("ValidationError", "secrecy_level is invalid");
+        }
+    }
+
+    /**
+     * Validate that a document date is not in the future.
+     */
+    private void validateNotFuture(Date date, String name) {
+        if (date != null && date.after(new Date())) {
+            throw new ClientException("ValidationError", name + " cannot be in the future");
+        }
+    }
+
+    /**
+     * Build a readable official document body when the user only submits metadata.
+     */
+    private String buildDefaultOfficialContent(String title, String docNo, String secrecyLevel, String status, String fromUnit, String retention) {
+        return "【公文正文】" + title + "\n"
+                + "文号：" + (StringUtils.isBlank(docNo) ? "待生成" : docNo) + "\n"
+                + "密级：" + (StringUtils.isBlank(secrecyLevel) ? "内部" : secrecyLevel) + "；状态：" + (StringUtils.isBlank(status) ? "拟稿" : status) + "\n"
+                + "来文/责任单位：" + (StringUtils.isBlank(fromUnit) ? "本单位" : fromUnit) + "\n"
+                + "保管期限：" + (StringUtils.isBlank(retention) ? "按分类规则执行" : retention) + "\n\n"
+                + "一、事项概述\n"
+                + "本公文由机关事业单位电子公文管理系统提交，主要用于记录办理事项、责任部门、办理过程和归档要求。\n\n"
+                + "二、办理要求\n"
+                + "请相关人员按权限进行查阅、下载、流转和归档，系统将自动保留阅读、下载、版本更迭等使用记录。\n\n"
+                + "三、归档说明\n"
+                + "公文办结后应根据密级、类型和保管期限纳入公文库分类管理，便于后续逐级检索、统计和审计。";
+    }
+
+    /**
+     * Get Chinese usage action name.
+     */
+    private String getUsageTypeName(String type) {
+        if ("READ".equals(type)) {
+            return "查看";
+        }
+        if ("DOWNLOAD".equals(type)) {
+            return "下载";
+        }
+        if ("UPLOAD".equals(type)) {
+            return "上传";
+        }
+        if ("MODIFY".equals(type)) {
+            return "修改";
+        }
+        if ("VERSION_UPDATE".equals(type)) {
+            return "上传新版本";
+        }
+        return StringUtils.defaultIfBlank(type, "未知操作");
+    }
+
+    /**
+     * Update special read/download scope for a document.
+     */
+    private void updateDocumentScope(String documentId, String restrictedUsernames) {
+        var em = ThreadLocalContext.get().getEntityManager();
+        Date now = new Date();
+        em.createNativeQuery("update T_DOCUMENT_SCOPE set DSC_DELETEDATE_D = :now where DSC_IDDOCUMENT_C = :documentId and DSC_DELETEDATE_D is null")
+                .setParameter("now", now)
+                .setParameter("documentId", documentId)
+                .executeUpdate();
+
+        if (StringUtils.isBlank(restrictedUsernames)) {
+            return;
+        }
+
+        Set<String> usernameSet = new HashSet<>();
+        for (String username : restrictedUsernames.split("[,，;；\\s]+")) {
+            if (!StringUtils.isBlank(username)) {
+                usernameSet.add(username.trim());
+            }
+        }
+
+        for (String username : usernameSet) {
+            List<?> userIds = em.createNativeQuery("select USE_ID_C from T_USER where USE_USERNAME_C = :username and USE_DELETEDATE_D is null")
+                    .setParameter("username", username)
+                    .getResultList();
+            if (userIds.isEmpty()) {
+                throw new ClientException("ValidationError", "限定阅读人员不存在：" + username);
+            }
+            em.createNativeQuery("insert into T_DOCUMENT_SCOPE (DSC_ID_C, DSC_IDDOCUMENT_C, DSC_TARGETID_C, DSC_TARGETTYPE_C, DSC_CREATEDATE_D) values (:id, :documentId, :targetId, 'USER', :createDate)")
+                    .setParameter("id", UUID.randomUUID().toString())
+                    .setParameter("documentId", documentId)
+                    .setParameter("targetId", userIds.get(0))
+                    .setParameter("createDate", now)
+                    .executeUpdate();
+        }
+    }
+
+    /**
+     * Return special read/download usernames for form display.
+     */
+    private String getRestrictedUsernames(String documentId) {
+        var em = ThreadLocalContext.get().getEntityManager();
+        @SuppressWarnings("unchecked")
+        List<String> usernames = em.createNativeQuery("select u.USE_USERNAME_C from T_DOCUMENT_SCOPE sc join T_USER u on u.USE_ID_C = sc.DSC_TARGETID_C where sc.DSC_IDDOCUMENT_C = :documentId and sc.DSC_DELETEDATE_D is null order by u.USE_USERNAME_C")
+                .setParameter("documentId", documentId)
+                .getResultList();
+        return String.join(",", usernames);
+    }
+
+    /**
+     * Resolve classification ID from code or return as-is if it's already an ID.
+     * Creates classification if not found for predefined codes.
+     *
+     * @param classificationCodeOrId Classification code or ID
+     * @return Classification ID
+     */
+    private String resolveClassificationId(String classificationCodeOrId) {
+        try {
+            UUID.fromString(classificationCodeOrId);
+            return classificationCodeOrId;
+        } catch (IllegalArgumentException e) {
+        }
+
+        com.sismics.docs.core.dao.DocumentClassificationDao classificationDao =
+                new com.sismics.docs.core.dao.DocumentClassificationDao();
+        List<com.sismics.docs.core.model.jpa.DocumentClassification> classifications =
+                classificationDao.findAll();
+
+        for (com.sismics.docs.core.model.jpa.DocumentClassification classification : classifications) {
+            if (classificationCodeOrId.equals(classification.getId()) ||
+                    classificationCodeOrId.equals(classification.getCode())) {
+                return classification.getId();
+            }
+        }
+
+        String[] predefinedCodes = {
+            "RECEIVE", "SEND", "MINUTES", "NOTICE", "REPORT", "REQUEST", "INTERNAL"
+        };
+        String[] predefinedNames = {
+            "收文", "发文", "会议纪要", "通知公告", "工作报告", "请示报告", "内部文件"
+        };
+
+        for (int i = 0; i < predefinedCodes.length; i++) {
+            if (classificationCodeOrId.equals(predefinedCodes[i])) {
+                com.sismics.docs.core.model.jpa.DocumentClassification newClassification =
+                        new com.sismics.docs.core.model.jpa.DocumentClassification();
+                newClassification.setName(predefinedNames[i]);
+                newClassification.setCode(predefinedCodes[i]);
+                newClassification.setSortOrder(classifications.size());
+                return classificationDao.create(newClassification);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1188,7 +1464,7 @@ public class DocumentResource extends BaseResource {
      */
     @POST
     @Path("{id: [a-z0-9\\-]+}/secrecy")
-    @com.sismics.docs.rest.annotation.RequireAdminType({"SECURITY_ADMIN", "SYSTEM_ADMIN"})
+    @com.sismics.docs.rest.annotation.RequireAdminType({"SECURITY_ADMIN"})
     public Response updateSecrecy(
             @PathParam("id") String id,
             @FormParam("secrecy_level") String secrecyLevelParam) {
@@ -1197,6 +1473,7 @@ public class DocumentResource extends BaseResource {
         }
 
         secrecyLevelParam = ValidationUtil.validateLength(secrecyLevelParam, "secrecy_level", 1, 20, false);
+        secrecyLevelParam = validateSecrecyLevel(secrecyLevelParam, false);
 
         AclDao aclDao = new AclDao();
         if (!aclDao.checkPermission(id, PermType.WRITE, getTargetIdList(null))) {
@@ -1208,6 +1485,7 @@ public class DocumentResource extends BaseResource {
         if (document == null) {
             throw new NotFoundException();
         }
+        checkDocumentWritableLock(document);
 
         // Check that the user is a classifier
         UserDao userDao = new UserDao();
@@ -1234,6 +1512,133 @@ public class DocumentResource extends BaseResource {
     }
 
     /**
+     * List activity logs for a readable document.
+     *
+     * @param id Document ID
+     * @param offset Offset
+     * @param limit Limit
+     * @return Response
+     */
+    @GET
+    @Path("{id: [a-z0-9\\-]+}/activity")
+    public Response listDocumentActivity(
+            @PathParam("id") String id,
+            @QueryParam("offset") @DefaultValue("0") int offset,
+            @QueryParam("limit") @DefaultValue("20") int limit) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        DocumentDao documentDao = new DocumentDao();
+        DocumentDto documentDto = documentDao.getDocument(id, PermType.READ, getTargetIdList(null));
+        if (documentDto == null) {
+            throw new NotFoundException();
+        }
+        checkGovernmentDocumentReadAccess(documentDto);
+
+        com.sismics.docs.core.dao.AuditLogDao auditLogDao = new com.sismics.docs.core.dao.AuditLogDao();
+        long count = auditLogDao.count(null, id, null, null, null);
+        List<com.sismics.docs.core.dao.dto.AuditLogDto> logList =
+                auditLogDao.findAll(null, id, null, null, null, offset, limit);
+
+        JsonArrayBuilder logs = Json.createArrayBuilder();
+        for (com.sismics.docs.core.dao.dto.AuditLogDto log : logList) {
+            logs.add(Json.createObjectBuilder()
+                    .add("id", log.getId())
+                    .add("username", log.getUsername())
+                    .add("action", log.getAction())
+                    .add("target_id", JsonUtil.nullable(log.getTargetId()))
+                    .add("detail", JsonUtil.nullable(log.getDetail()))
+                    .add("client_ip", JsonUtil.nullable(log.getClientIp()))
+                    .add("create_date", log.getCreateTimestamp()));
+        }
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("total", count)
+                .add("logs", logs);
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * List readable usage records for a document.
+     *
+     * @param id Document ID
+     * @param offset Offset
+     * @param limit Limit
+     * @return Response
+     */
+    @GET
+    @Path("{id: [a-z0-9\\-]+}/usage")
+    public Response listDocumentUsage(
+            @PathParam("id") String id,
+            @QueryParam("offset") @DefaultValue("0") int offset,
+            @QueryParam("limit") @DefaultValue("50") int limit) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        DocumentDao documentDao = new DocumentDao();
+        DocumentDto documentDto = documentDao.getDocument(id, PermType.READ, getTargetIdList(null));
+        if (documentDto == null) {
+            throw new NotFoundException();
+        }
+        checkGovernmentDocumentReadAccess(documentDto);
+
+        var em = ThreadLocalContext.get().getEntityManager();
+        Number total = (Number) em.createNativeQuery("select count(*) from T_DOCUMENT_ACCESS where DAC_IDDOCUMENT_C = :id")
+                .setParameter("id", id)
+                .getSingleResult();
+        Number readCount = (Number) em.createNativeQuery("select count(*) from T_DOCUMENT_ACCESS where DAC_IDDOCUMENT_C = :id and DAC_TYPE_C = 'READ'")
+                .setParameter("id", id)
+                .getSingleResult();
+        Number downloadCount = (Number) em.createNativeQuery("select count(*) from T_DOCUMENT_ACCESS where DAC_IDDOCUMENT_C = :id and DAC_TYPE_C = 'DOWNLOAD'")
+                .setParameter("id", id)
+                .getSingleResult();
+        Number uploadCount = (Number) em.createNativeQuery("select count(*) from T_DOCUMENT_ACCESS where DAC_IDDOCUMENT_C = :id and DAC_TYPE_C in ('UPLOAD', 'VERSION_UPDATE')")
+                .setParameter("id", id)
+                .getSingleResult();
+        Number modifyCount = (Number) em.createNativeQuery("select count(*) from T_DOCUMENT_ACCESS where DAC_IDDOCUMENT_C = :id and DAC_TYPE_C = 'MODIFY'")
+                .setParameter("id", id)
+                .getSingleResult();
+
+        @SuppressWarnings("unchecked")
+        List<Object[]> usageList = em.createNativeQuery("select dac.DAC_TYPE_C, dac.DAC_CREATEDATE_D, dac.DAC_IP_C, u.USE_USERNAME_C, u.USE_REALNAME_C " +
+                        "from T_DOCUMENT_ACCESS dac " +
+                        "left join T_USER u on u.USE_ID_C = dac.DAC_IDUSER_C " +
+                        "where dac.DAC_IDDOCUMENT_C = :id " +
+                        "order by dac.DAC_CREATEDATE_D desc")
+                .setParameter("id", id)
+                .setFirstResult(Math.max(offset, 0))
+                .setMaxResults(Math.min(Math.max(limit, 1), 200))
+                .getResultList();
+
+        JsonArrayBuilder usage = Json.createArrayBuilder();
+        for (Object[] item : usageList) {
+            String type = (String) item[0];
+            Date createDate = (Date) item[1];
+            String ip = (String) item[2];
+            String username = (String) item[3];
+            String realName = (String) item[4];
+            usage.add(Json.createObjectBuilder()
+                    .add("type", type)
+                    .add("type_name", getUsageTypeName(type))
+                    .add("create_date", createDate.getTime())
+                    .add("client_ip", JsonUtil.nullable(ip))
+                    .add("username", JsonUtil.nullable(username))
+                    .add("display_name", JsonUtil.nullable(StringUtils.isBlank(realName) ? username : realName)));
+        }
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("total", total.longValue())
+                .add("read_count", readCount.longValue())
+                .add("download_count", downloadCount.longValue())
+                .add("upload_count", uploadCount.longValue())
+                .add("modify_count", modifyCount.longValue())
+                .add("usage", usage);
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
      * List audit logs (only AuditAdmin).
      *
      * @api {get} /document/audit List audit logs
@@ -1253,7 +1658,7 @@ public class DocumentResource extends BaseResource {
      */
     @GET
     @Path("audit")
-    @com.sismics.docs.rest.annotation.RequireAdminType({"AUDIT_ADMIN", "SYSTEM_ADMIN"})
+    @com.sismics.docs.rest.annotation.RequireAdminType({"AUDIT_ADMIN"})
     public Response listAuditLog(
             @QueryParam("action") String action,
             @QueryParam("targetId") String targetId,
@@ -1314,6 +1719,7 @@ public class DocumentResource extends BaseResource {
     @PUT
     @Path("eml")
     @Consumes("multipart/form-data")
+    @com.sismics.docs.rest.annotation.RequireAdminType({"ARCHIVE_ADMIN"})
     public Response importEml(@FormDataParam("file") FormDataBodyPart fileBodyPart) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
@@ -1420,6 +1826,11 @@ public class DocumentResource extends BaseResource {
         if (!aclDao.checkPermission(id, PermType.WRITE, getTargetIdList(null))) {
             throw new NotFoundException();
         }
+        Document document = documentDao.getById(id);
+        if (document == null) {
+            throw new NotFoundException();
+        }
+        checkDocumentWritableLock(document);
         List<File> fileList = fileDao.getByDocumentId(principal.getId(), id);
 
         // Delete the document
@@ -1443,6 +1854,218 @@ public class DocumentResource extends BaseResource {
         // Always return OK
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("status", "ok");
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Checkout a document.
+     *
+     * @api {post} /document/:id/checkout Checkout a document
+     * @apiName PostDocumentCheckout
+     * @apiGroup Document
+     * @apiParam {String} id Document ID
+     * @apiSuccess {String} status Status
+     * @apiSuccess {String} message Message
+     * @apiError (client) ForbiddenError Access denied
+     * @apiError (client) NotFound Document not found
+     * @apiError (client) AlreadyCheckedOut Document is already checked out
+     * @apiPermission user
+     * @apiVersion 1.13.0
+     *
+     * @param id Document ID
+     * @return Response
+     */
+    @POST
+    @Path("{id: [a-z0-9\\-]+}/checkout")
+    public Response checkout(@PathParam("id") String id) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        AclDao aclDao = new AclDao();
+        if (!aclDao.checkPermission(id, PermType.WRITE, getTargetIdList(null))) {
+            throw new ForbiddenClientException();
+        }
+
+        DocumentDao documentDao = new DocumentDao();
+        Document document = documentDao.getById(id);
+        if (document == null) {
+            throw new NotFoundException();
+        }
+        checkDocumentWritableLock(document);
+
+        boolean success = documentDao.checkout(id, principal.getId());
+        if (!success) {
+            throw new ClientException("AlreadyCheckedOut", "Document is already checked out");
+        }
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("message", "Document checked out successfully");
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Checkin a document.
+     *
+     * @api {post} /document/:id/checkin Checkin a document
+     * @apiName PostDocumentCheckin
+     * @apiGroup Document
+     * @apiParam {String} id Document ID
+     * @apiSuccess {String} status Status
+     * @apiSuccess {String} message Message
+     * @apiError (client) ForbiddenError Access denied
+     * @apiError (client) NotFound Document not found
+     * @apiError (client) NotCheckedOutByUser Document is not checked out by current user
+     * @apiPermission user
+     * @apiVersion 1.13.0
+     *
+     * @param id Document ID
+     * @return Response
+     */
+    @POST
+    @Path("{id: [a-z0-9\\-]+}/checkin")
+    public Response checkin(@PathParam("id") String id) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        AclDao aclDao = new AclDao();
+        if (!aclDao.checkPermission(id, PermType.WRITE, getTargetIdList(null))) {
+            throw new ForbiddenClientException();
+        }
+
+        DocumentDao documentDao = new DocumentDao();
+        Document document = documentDao.getById(id);
+        if (document == null) {
+            throw new NotFoundException();
+        }
+
+        boolean success = documentDao.checkin(id, principal.getId());
+        if (!success) {
+            throw new ClientException("NotCheckedOutByUser", "Document is not checked out by current user");
+        }
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("message", "Document checked in successfully");
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Archive a document.
+     *
+     * @api {post} /document/:id/archive Archive a document
+     * @apiName PostDocumentArchive
+     * @apiGroup Document
+     * @apiParam {String} id Document ID
+     * @apiSuccess {String} status Status
+     * @apiSuccess {String} message Message
+     * @apiError (client) ForbiddenError Access denied
+     * @apiError (client) NotFound Document not found
+     * @apiError (client) AlreadyArchived Document is already archived
+     * @apiPermission user
+     * @apiVersion 1.13.0
+     *
+     * @param id Document ID
+     * @return Response
+     */
+    /**
+     * Restore a document from archive.
+     *
+     * @api {post} /document/:id/restore Restore a document from archive
+     * @apiName PostDocumentRestore
+     * @apiGroup Document
+     * @apiParam {String} id Document ID
+     * @apiSuccess {String} status Status
+     * @apiSuccess {String} message Message
+     * @apiError (client) ForbiddenError Access denied
+     * @apiError (client) NotFound Document not found
+     * @apiError (client) NotArchived Document is not archived
+     * @apiPermission user
+     * @apiVersion 1.13.0
+     *
+     * @param id Document ID
+     * @return Response
+     */
+    @POST
+    @Path("{id: [a-z0-9\\-]+}/restore")
+    @com.sismics.docs.rest.annotation.RequireAdminType({"ARCHIVE_ADMIN"})
+    public Response restore(@PathParam("id") String id) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        AclDao aclDao = new AclDao();
+        if (!aclDao.checkPermission(id, PermType.WRITE, getTargetIdList(null))) {
+            throw new ForbiddenClientException();
+        }
+
+        DocumentDao documentDao = new DocumentDao();
+        Document document = documentDao.getById(id);
+        if (document == null) {
+            throw new NotFoundException();
+        }
+
+        if (!"已归档".equals(document.getStatus())) {
+            throw new ClientException("NotArchived", "Document is not archived");
+        }
+
+        document.setStatus("已批准");
+        documentDao.update(document, principal.getId());
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("message", "Document restored successfully");
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Destroy a document (permanent delete).
+     *
+     * @api {post} /document/:id/destroy Destroy a document
+     * @apiName PostDocumentDestroy
+     * @apiGroup Document
+     * @apiParam {String} id Document ID
+     * @apiSuccess {String} status Status
+     * @apiSuccess {String} message Message
+     * @apiError (client) ForbiddenError Access denied
+     * @apiError (client) NotFound Document not found
+     * @apiError (client) NotArchived Document must be archived first
+     * @apiPermission user
+     * @apiVersion 1.13.0
+     *
+     * @param id Document ID
+     * @return Response
+     */
+    @POST
+    @Path("{id: [a-z0-9\\-]+}/destroy")
+    @com.sismics.docs.rest.annotation.RequireAdminType({"ARCHIVE_ADMIN"})
+    public Response destroy(@PathParam("id") String id) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        AclDao aclDao = new AclDao();
+        if (!aclDao.checkPermission(id, PermType.WRITE, getTargetIdList(null))) {
+            throw new ForbiddenClientException();
+        }
+
+        DocumentDao documentDao = new DocumentDao();
+        Document document = documentDao.getById(id);
+        if (document == null) {
+            throw new NotFoundException();
+        }
+
+        if (!"已归档".equals(document.getStatus())) {
+            throw new ClientException("NotArchived", "Document must be archived before destruction");
+        }
+
+        documentDao.delete(id, principal.getId());
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("message", "Document destroyed successfully");
         return Response.ok().entity(response.build()).build();
     }
 

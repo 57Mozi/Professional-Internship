@@ -1,0 +1,194 @@
+<div class="page-header">
+  <h1><span class="fas fa-chart-pie"></span> 公文统计分析</h1>
+  <p class="text-muted">围绕电子公文管理核心指标，统计公文规模、密级分布、类型结构、版本更迭和阅读下载使用情况。</p>
+</div>
+
+<div class="alert alert-danger" ng-repeat="error in errors">
+  {{ error }}
+</div>
+
+<div class="text-center well" ng-if="loading">
+  <span class="fas fa-spinner fa-spin"></span> 正在加载统计数据...
+</div>
+
+<div ng-if="!loading">
+  <div class="row">
+    <div class="col-sm-3">
+      <div class="well text-center stats-kpi">
+        <div class="text-muted">公文总数</div>
+        <h2>{{ overview.document_count || 0 }}</h2>
+      </div>
+    </div>
+    <div class="col-sm-3">
+      <div class="well text-center stats-kpi">
+        <div class="text-muted">累计阅读</div>
+        <h2>{{ overview.read_count || 0 }}</h2>
+      </div>
+    </div>
+    <div class="col-sm-3">
+      <div class="well text-center stats-kpi">
+        <div class="text-muted">累计下载</div>
+        <h2>{{ overview.download_count || 0 }}</h2>
+      </div>
+    </div>
+    <div class="col-sm-3">
+      <div class="well text-center stats-kpi">
+        <div class="text-muted">版本更迭公文</div>
+        <h2>{{ overview.versioned_document_count || 0 }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-6">
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <strong>密级分布</strong>
+        </div>
+        <table class="table table-striped">
+          <thead>
+          <tr>
+            <th>密级</th>
+            <th>数量</th>
+            <th>占比</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr ng-repeat="item in secrecy">
+            <td>{{ secrecyLabel(item.secrecy_level) }}</td>
+            <td>{{ item.count }}</td>
+            <td width="45%">
+              <div class="progress" style="margin-bottom: 0">
+                <div class="progress-bar progress-bar-danger" ng-style="{ width: percentWidth(item.percentage) }">
+                  {{ item.percentage | number:1 }}%
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr ng-if="secrecy.length == 0">
+            <td colspan="3" class="text-center text-muted">暂无数据</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <strong>公文类型结构</strong>
+        </div>
+        <table class="table table-striped">
+          <thead>
+          <tr>
+            <th>类型</th>
+            <th>数量</th>
+            <th>占比</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr ng-repeat="item in classification">
+            <td>
+              {{ item.type_name || item.type_code }}
+            </td>
+            <td>{{ item.count }}</td>
+            <td width="45%">
+              <div class="progress" style="margin-bottom: 0">
+                <div class="progress-bar progress-bar-info" ng-style="{ width: percentWidth(item.percentage) }">
+                  {{ item.percentage | number:1 }}%
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr ng-if="classification.length == 0">
+            <td colspan="3" class="text-center text-muted">暂无数据</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-6">
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <strong>版本更迭 Top 10</strong>
+        </div>
+        <table class="table table-striped">
+          <thead>
+          <tr>
+            <th>公文</th>
+            <th>版本数</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr ng-repeat="item in version">
+            <td>
+              <a ng-href="#/document/view/{{ item.document_id }}">{{ item.title || item.document_id }}</a>
+            </td>
+            <td>{{ item.version_count }}</td>
+          </tr>
+          <tr ng-if="version.length == 0">
+            <td colspan="2" class="text-center text-muted">暂无数据</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <strong>使用行为分布</strong>
+        </div>
+        <table class="table table-striped">
+          <thead>
+          <tr>
+            <th>行为</th>
+            <th>次数</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr ng-repeat="item in usage">
+            <td>{{ usageLabel(item.type) }}</td>
+            <td>{{ item.count }}</td>
+          </tr>
+          <tr ng-if="usage.length == 0">
+            <td colspan="2" class="text-center text-muted">暂无数据</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel panel-default">
+    <div class="panel-heading">
+      <strong>用户使用排行 Top 10</strong>
+    </div>
+    <table class="table table-striped">
+      <thead>
+      <tr>
+        <th>用户</th>
+        <th>阅读</th>
+        <th>下载</th>
+        <th>版本更迭</th>
+        <th>合计</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr ng-repeat="item in topUsers">
+        <td>{{ item.username }}</td>
+        <td>{{ item.read_count }}</td>
+        <td>{{ item.download_count }}</td>
+        <td>{{ item.version_count }}</td>
+        <td>{{ item.total_count }}</td>
+      </tr>
+      <tr ng-if="topUsers.length == 0">
+        <td colspan="5" class="text-center text-muted">暂无数据</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

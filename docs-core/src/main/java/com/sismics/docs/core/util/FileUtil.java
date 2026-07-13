@@ -11,6 +11,7 @@ import com.sismics.docs.core.event.FileCreatedAsyncEvent;
 import com.sismics.docs.core.model.context.AppContext;
 import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.model.jpa.User;
+import com.sismics.docs.core.util.format.FormatHandlerUtil;
 import com.sismics.util.ImageDeskew;
 import com.sismics.util.Scalr;
 import com.sismics.util.context.ThreadLocalContext;
@@ -124,6 +125,9 @@ public class FileUtil {
             mimeType = MimeTypeUtil.guessMimeType(unencryptedFile, name);
         } catch (IOException e) {
             throw new IOException("ErrorGuessMime", e);
+        }
+        if (FormatHandlerUtil.find(mimeType) == null) {
+            throw new IOException("UnsupportedFileType");
         }
 
         // Validate user quota
